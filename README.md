@@ -13,6 +13,40 @@ the build scripts in arbitrary order — see §7.
 
 ---
 
+## Quick start
+
+Requires **Python 3.7+** (standard library only — no pip install) and, for the
+refresh script, **Windows PowerShell 5.1**. The JOREK source tree itself is **not
+included** (it is distributed under its own terms); the tooling points at a local
+checkout.
+
+```bash
+# 1. unpack a JOREK tree (example: a git archive of one commit)
+ssh <your-host> "cd <jorek-clone> && git archive <branch-or-sha>" \
+  | tar -xz -C source/JOREK_sputoff_<commit>
+
+# 2. record which files differ from the upstream baseline
+git -C <jorek-clone> diff --name-status --no-renames <base> <commit> \
+  > build/_sput_vs_develop.txt
+
+# 3. rebuild everything (~11 min: 19 numbered steps, gates included)
+./rebuild.ps1
+
+# 4. ask questions
+python jq.py --help
+python jq.py nml fpol                     # what does this input parameter do
+python jq.py chain jorek2_main tracer      # how does B get from A to B
+```
+
+No JOREK tree at hand? `FACTS.md` plus the tables in this file are a precomputed
+read-only snapshot: still useful for orientation, but they cannot answer new
+questions — that needs the tree and a rebuild.
+
+Licence: MIT for the tooling and the generated statistics; JOREK itself is not
+covered (see `LICENSE`).
+
+---
+
 ## 0. Three questions, and the exact command for each
 
 Almost every visitor arrives with one of these. Each is a **fallback chain**: if step 1
