@@ -10,7 +10,7 @@ import os, re, sys, io, sqlite3, collections
 
 sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
 
-SRC = r'K:\JOREK_code_data\source\JOREK_sputoff_bc53cc561'
+SRC = r'K:\JOREK_code_data\source\JOREK_sputoff_02e54861'
 DB  = r'K:\JOREK_code_data\db\jorek.db'
 
 RE_NML = re.compile(r'^\s*namelist\s*/\s*([^/]+)\s*/\s*(.*)$', re.I)

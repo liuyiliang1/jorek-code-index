@@ -32,7 +32,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DB = os.path.join(ROOT, 'db', 'jorek.db')
 README = os.path.join(ROOT, 'README.md')
 # the indexed source tree (single one at a time; discovered from db/files.path)
-SRC = os.path.join(ROOT, 'source', 'JOREK_sputoff_bc53cc561')
+SRC = os.path.join(ROOT, 'source', 'JOREK_sputoff_02e54861')
 
 BEGIN = '<!-- BEGIN SYNCED NUMBERS -->'
 END = '<!-- END SYNCED NUMBERS -->'

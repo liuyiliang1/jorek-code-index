@@ -49,7 +49,7 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DB = os.path.join(ROOT, 'db', 'jorek.db')
-SRC = os.path.join(ROOT, 'source', 'JOREK_sputoff_bc53cc561')
+SRC = os.path.join(ROOT, 'source', 'JOREK_sputoff_02e54861')
 
 RE_RULER = re.compile(r'^[-=*#~]{5,}$')
 

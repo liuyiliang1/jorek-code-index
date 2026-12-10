@@ -112,13 +112,23 @@ if n_phantom:
 # in files.chg, and no D row claims to delete a file the index contains.
 import re as _re
 CHG_FILE = os.path.join(ROOT, 'build', '_sput_vs_develop.txt')
-CHG_EXPECT = 211
+# The expected row count travels WITH the list (`===COUNT 215 ...`), so a new
+# branch head updates one file instead of two, while a truncated copy is still
+# caught (the header and the rows can only disagree if the file was edited by
+# hand or cut short).
+CHG_EXPECT = None
 chg_rows = []
 if os.path.exists(CHG_FILE):
     for _ln in open(CHG_FILE, encoding='utf-8-sig'):
+        _c = _re.match(r'^===COUNT\s+(\d+)', _ln)
+        if _c:
+            CHG_EXPECT = int(_c.group(1))
+            continue
         _m = _re.match(r'^([MDA])\s+(\S+)$', _ln.rstrip())
         if _m:
             chg_rows.append((_m.group(1), _m.group(2)))
+if CHG_EXPECT is None:
+    CHG_EXPECT = 211   # legacy file, written before the header existed
 idx_paths = {r[0] for r in db.execute('SELECT path FROM files')}
 chg_flagged = {r[0] for r in db.execute("SELECT path FROM files WHERE chg<>''")}
 chg_in_index = {p for s, p in chg_rows if s in 'MA' and p in idx_paths}

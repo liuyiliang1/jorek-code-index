@@ -22,7 +22,7 @@ Parsing rules (JOREK conventions, verified against phys_module.f90):
 import os, re, sys, json, sqlite3, collections
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SRC = r'K:\JOREK_code_data\source\JOREK_sputoff_bc53cc561'
+SRC = r'K:\JOREK_code_data\source\JOREK_sputoff_02e54861'
 DB = os.path.join(ROOT, 'db', 'jorek.db')
 
 DEF_RE = re.compile(r'^\s*type\s*(?:,[^:]*)?::\s*(\w+)\s*(?:!.*)?$', re.I)

@@ -13,7 +13,7 @@ import sqlite3
 import sys
 
 sys.path.insert(0, r"K:\JOREK_code_data")
-ROOT = r"K:\JOREK_code_data\source\JOREK_sputoff_bc53cc561"
+ROOT = r"K:\JOREK_code_data\source\JOREK_sputoff_02e54861"
 DB = r"K:\JOREK_code_data\db\jorek.db"
 
 RE_ANY_FUNC = re.compile(

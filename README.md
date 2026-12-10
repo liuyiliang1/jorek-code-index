@@ -5,7 +5,7 @@ code **without reading 335k lines of Fortran**. Everything here is generated fro
 actual tree, not hand-written from memory; if a number here disagrees with the source,
 the source wins and this file is stale.
 
-Last built: **2026-12-10** (`build_version` = `v4-20261210-204742`, see
+Last built: **2026-12-10** (`build_version` = `v4-20261210-224717`, see
 `jq.py build --meta` for the live value). Refresh with **`.\rebuild.ps1`** (19
 numbered steps — 16 build stages, then the version stamp, the README sync that
 reads that stamp, and the regression gate, plus two post-checks. Do not hand-run
@@ -217,23 +217,23 @@ files are reported separately as shadowed locals, never counted.
 
 | | |
 |---|---|
-| Local copy | `K:\JOREK_code_data\source\JOREK_sputoff_bc53cc561` |
+| Local copy | `K:\JOREK_code_data\source\JOREK_sputoff_02e54861` |
 | Branch | `feature/sputtering_official_lyl` |
-| Commit | `bc53cc561` |
+| Commit | `02e548613` (2026-12-10) |
 | Remote | github `liuyiliang1/develop_lyl` |
 | Fetched from | DLUT cluster `~/projects/gitee_JOREK/jorek_dlut` via `git archive` (no history) |
 
 **Why this branch and not `feature/new_sputtering_lyl`** — measured, not assumed:
-`git merge-base --is-ancestor 3e6cc8053 bc53cc561` ⇒ **true**. `new_sputtering_lyl`
+`git merge-base --is-ancestor 3e6cc8053 02e548613` ⇒ **true**. `new_sputtering_lyl`
 (`3e6cc8053`, 2026-11-12) is an **ancestor** of `sputtering_official_lyl`
-(`bc53cc561`, 2026-12-07), which also carries the official `develop` line
+(`02e548613`, 2026-12-10), which also carries the official `develop` line
 (`9b0a9ba3e`). So `sputtering_official` is the strict superset — indexing it covers
 both. Also: `new_sputtering_lyl` is **not on github** (only on the gitee remote and
 the cluster local branch), so "go through github" can only mean the official branch.
 
-Scale: **753 Fortran files / 333,877 lines / 448 module declarations (326 distinct module names) / 3,197 procedures**
-(751 free-form `.f90` + 2 fixed-form `.f`: `grids/grid_utils/RFT2.f`,
-`plots/ppplib.f`; 2,609 subroutines + 588 functions; 96 programs, 371 interfaces (declaration rows; 90 and 287 distinct names)
+Scale: **758 Fortran files / 337,843 lines / 449 module declarations (326 distinct module names) / 3,252 procedures**
+(756 free-form `.f90` + 2 fixed-form `.f`: `grids/grid_utils/RFT2.f`,
+`plots/ppplib.f`; 2,663 subroutines + 589 functions; 96 programs, 371 interfaces (declaration rows; 90 and 287 distinct names)
 and 181 derived-type declaration rows -- 175 distinct type names -- are indexed
 separately). All counts in this file were re-read from
 `db/jorek.db` on 2026-12-10 -- **if any number here disagrees with `jq.py build
@@ -278,7 +278,7 @@ python jq.py nml   [keyword]       # namelist KEYS (not just groups)
 python jq.py comp  [keyword]       # derived-type COMPONENTS (where the physics knobs live)
 python jq.py param <keyword>       # `parameter` CONSTANTS -- integer/real/logical/
                                    #   character, not just integer (the `integer`
-                                   #   ones are the majority: 1,309 of 2,389 rows;
+                                   #   ones are the majority: 1,312 of 2,392 rows;
                                    #   dimension limits are among them)
                                    #   prints [ARRAY BOUND] rows FIRST, then says whether
                                    #   anything ENFORCES the cap (usually: nothing does)
@@ -431,7 +431,7 @@ here; that is the other definition used in §6c, and the two must not be mixed):
 | `WITH_TiTe` | 83 | separate Ti/Te transport |
 | `fullmhd` | 67 | full-MHD vs reduced-MHD equation set |
 | `WITH_Impurities` | 40 | `models/mod_impurity.f90` ADAS machinery |
-| `USE_HDF5` | 39 | restart / export path |
+| `USE_HDF5` | 40 | restart / export path |
 
 `models/mod_settings.f90` holds the hard-coded `n_tor` / `n_period` / `n_plane`
 values — those are **compile-time**, and a mismatch produces no error, just a
@@ -609,11 +609,11 @@ directories** and `Makefile:136` compiles exactly **one** of them
 
 | | count |
 |---|---|
-| Fortran sources on disk | 753 (751 `.f90` + 2 fixed-form `.f`) |
+| Fortran sources on disk | 758 (756 `.f90` + 2 fixed-form `.f`) |
 | in a `DIRS` search directory -> object goes into the binary | **551** |
-| dead, only because of the selected model | **194** (of the 203 `model_required` files, all but model600's 9: the other 20 model dirs) |
-| dead for another reason | 6 -- `util/` (4) and `particles/` (2) are not in `DIRS` |
-| `models/model600` itself | 9 files / 8,687 lines |
+| dead, only because of the selected model | **198** (of the 207 `model_required` files, all but model600's 9: the other 20 model dirs) |
+| dead for another reason | 7 -- `util/` (5) and `particles/` (2) are not in `DIRS` |
+| `models/model600` itself | 9 files / 8,688 lines |
 
 Verify any single file with `python jq.py build <substr>`; the whole DIRS list with
 `python jq.py builddirs`.
@@ -649,10 +649,10 @@ conditions of the compiled directories (**80 tree-wide**), by occurrence in
 once under **each** name, which is why these run higher than §4's `#ifdef`-only
 counts): `STELLARATOR_MODEL` 86, `WITH_Impurities` 87, `WITH_TiTe` 83, `fullmhd` 76,
 `USE_HDF5` 41, `_OPENMP` 39, `__GFORTRAN__` 33, `JECCD` 27, `UNIT_TESTS` 24.
-The `guard` column only covers `#ifdef`-wrapped *declarations* (162 of 3,845 symbols,
-1 of 448 modules) -- too thin to be joined to call sites. The `calls.macro` column is
+The `guard` column only covers `#ifdef`-wrapped *declarations* (213 of 3,900 symbols,
+1 of 449 modules) -- too thin to be joined to call sites. The `calls.macro` column is
 the column to use instead: it records the `#if` stack at **every call site**
-(3,216 of 20,365 rows sit under a gate, 577 of them inside a negated gate). A body
+(3,740 of 20,919 rows sit under a gate, 577 of them inside a negated gate). A body
 inside `#ifdef USE_HDF5` can still be compiled out while `build_files.compiled = 1`,
 so the `build_*` tables are a necessary condition, not sufficient.
 
@@ -687,7 +687,7 @@ inspecting the DB itself.
 | 19 | **`else if` branch reported its owner condition but not its EXCLUSIVITY** | `_resolve_branch` returned only the branch's own test | `core/mod_initial_grid.f90:52` said `when: n_radial > 0`, i.e. "this runs when you set n_radial" -- but it sits in the `else if` of `:48 RZ_grid_inside_wall`, so the two are mutually exclusive and a reader who sets `n_radial` while `RZ_grid_inside_wall=.t.` gets **no effect and no warning**. Now the guard is `NOT (base) .and. NOT (earlier branches) .and. (own test)`; a bare `else` gets every earlier branch negated. Chain mapping is `mk=[own, prev..., first]` over opener `C0`, and **`mk[0]` must never be negated** (that is the branch itself -- negating it is self-contradiction; an earlier attempt did exactly that and changed nothing) |
 | 20 | **`who` on an `external` function counted only sites that happened to have a `var_uses` row** | `var_uses` is a KEY index (namelist keys + `params` constants), not a line index -- `extract_var_semantics_v2.py:160-181` builds `keys` from exactly those two sets | `si = spwert(...)` (`grids/grid_polar_bezier.f90:120`) produced NO `var_uses` row (its LHS is not a key), so `who spwert` listed **4 of its 5** expression sites and the missing one was silently absent -- the exact "answer disagrees with the source" failure this tool exists to prevent. Now the verb reads the **source files in full** (the file list still comes from the index as a cheap prefilter) and prints `(index gap: N site(s) ... found by reading the source, not the index)` |
 | 21 | **a zero-result answer exited 0 and printed a heading with nothing under it** | `v_knife` returned normally from every path | `knife zzzznotathing` printed `0 routine(s) mention 'zzzznotathing'; ranked modification entry points:` and exited **0**, so a script or CI took "no seam to cut" as the answer. A refusal is now an explicit refusal (`no routine name or doc sentence matches ...`, plus what the word might have been -- key / constant / component / spelling), and both refusal paths `sys.exit(1)` |
-| 22 | **`!<` / `!>` doc banners were not read at all** | `doc_block()` accepted only `!>`+`!!` and required a non-empty block; the `!<` style used throughout this tree and the banner placed *after* the signature were both skipped | **1,975 of 3,734 routines had an empty `doc`** (still 1,538 of 3,197 procedure rows after the fix), so `find flux_grid` answered `doc: (none -- this routine has no !> comment ...)` while `core/mod_flux_grid.f90:13` says `!< Create a grid from parameters n_flux, n_pol`. That is the first question the README promises to answer. Priority is now `!<`/`!` immediately above the signature, then a `!>`+`!!` banner, then a banner AFTER the signature; existing non-empty docs are never overwritten (`build/fix_doc_extraction.py`, 612 recovered) |
+| 22 | **`!<` / `!>` doc banners were not read at all** | `doc_block()` accepted only `!>`+`!!` and required a non-empty block; the `!<` style used throughout this tree and the banner placed *after* the signature were both skipped | **1,975 of 3,734 routines had an empty `doc`** (still 1,593 of 3,252 procedure rows after the fix), so `find flux_grid` answered `doc: (none -- this routine has no !> comment ...)` while `core/mod_flux_grid.f90:13` says `!< Create a grid from parameters n_flux, n_pol`. That is the first question the README promises to answer. Priority is now `!<`/`!` immediately above the signature, then a `!>`+`!!` banner, then a banner AFTER the signature; existing non-empty docs are never overwritten (`build/fix_doc_extraction.py`, 612 recovered) |
 | 23 | **the `external ::` declaration list came from `locals_vars`, not from the source** | the index-side table happened to hold 3 of 5 rows and the code took that as the answer | `who spwert` said "declared `external` at A, B, C" while `D` and `E` existed (`grids/grid_xpoint_wall.f90:74`, `tools/mod_interp_splinear.f90:205`). Worse, two of the three it DID name (`grid_upper_xpoint_wall.f90:74`, `grid_xpoint_wall.f90:74`) declare it next to `root` and never evaluate it -- the list mixed "declares it" with "uses it" and got both wrong. Now the tree is read directly and a separate line reports *declaration only, no `NAME(` in that file* |
 | 24 | **a continued `use ..., only:` list was cited at its statement line** | `uses.line` is where the statement STARTS | the name lives up to 5 lines lower: `models/model600/mod_boundary_conditions.f90:35 use phys_module, only: ... &` has `grid_to_wall` at **:39**. Telling a reader to open `:35` sends them to a line that does not contain the name. `_find_name_line()` now walks the `&` continuation and prints `(import only, no consumer; \`use\` starts at :35)` |
 | 25 | **`knife` called a single-line `if (cond) stmt` a "branch header", and called a line a header when the word was only in the STATEMENT** | the test was `_BR.search(line)` over the whole line plus a `GROUP BY file,line` scan -- it never checked whether the keyword sat inside the tested condition, and never distinguished `if (...) then` from `if (...) action` | `knife eqdsk` printed exactly one "where behaviour changes": `grids/grid_utils/finish_grid.f90:614 if (RZ_grid_inside_wall .and. include_psi) deallocate(R_eqdsk, ...)` -- `eqdsk` appears ONLY in the deallocated names, the condition tests `RZ_grid_inside_wall`/`include_psi`, and it has no `then` so there is nothing to switch to. `_tested_cond()` now extracts the balanced condition and reports `is_block`; the `DECIDES ON` list drops single-line ifs into a separate `ALSO CONDITIONAL ... (a one-off action, not a switch)` block, and when no block tests the word at all the tool says so and names the condition variable to ask about instead |
@@ -722,7 +722,7 @@ and the name must **not** be declared as an entity in that same file.
 The veto is deliberately **per-file, not global**: `f` is an array in
 `communication/eqdsk2jorek.f90` yet a genuine function in
 `diagnostics/jorek2_SOLcurrent.f90:707`, and a global veto erased 23 real `f` calls
-and all 37 `cross_product` calls. `locals_vars` (69,933 rows, 7,156 of them array
+and all 37 `cross_product` calls. `locals_vars` (70,763 rows, 7,162 of them array
 declarations) is the
 table that makes this possible; it is separate from `params`, which holds only
 `parameter` constants and therefore could never answer "is this name an array here?".
@@ -867,11 +867,12 @@ measured number next to the claim.
 
 `build/` holds only what the pipeline and this README name (30 scripts, plus
 their sibling imports). Everything else — the one-off probes written to
-answer a single question during a debug session (294 of them)
-— lives in `build/old_probes_<timestamp>/`. there is no aggregator script (an earlier version of this README named `build/sweep_probes.py`, which was never written); recompute with
-the live set from `rebuild.ps1` + `README.md` and prints the split; it does not
-move anything without `--apply`. Keeping the probes out of `build/` is what
-makes "which of these runs on rebuild?" answerable by looking.
+answer a single question during a debug session (294 of them, in
+`build/old_probes_<timestamp>/`, plus the current session's set in `tmp/`)
+— stays out of `build/`, which is what makes "which of these runs on
+rebuild?" answerable by looking. There is no aggregator script: an earlier
+version of this README named `build/sweep_probes.py`, which was never
+written. The live step list is `rebuild.ps1`.
 
 | # | step | produces |
 |---|---|---|
@@ -980,35 +981,35 @@ under-reports badly — use `jq.py file mod_particle_wall_interaction` instead.
 `python build/sync_readme_numbers.py`.** Do not edit them by hand -- if a
 count changes, re-run that script (`sync_readme_numbers.py --check` fails
 when this block is out of date). Authority for the index
-itself is the banner that `jq.py` prints: `index: v4-20261210-204742  b26758c1  built 2026-12-10 20:47:42  files=753 call_sites=20365`.
+itself is the banner that `jq.py` prints: `index: v4-20261210-224717  fb323876  built 2026-12-10 22:47:17  files=758 call_sites=20919`.
 
 | | |
 |---|---|
-| Fortran files on disk | **753** |
-| lines of Fortran | **333,877** = 333,851 newlines on disk + 26 files whose last line has no final LF |
-| modules | 448 |
-| procedures | **3,197** (2,609 subroutine + 588 function; `program`/96 and `interface`/371 are separate symbol kinds) |
+| Fortran files on disk | **758** |
+| lines of Fortran | **337,843** = 337,817 newlines on disk + 26 files whose last line has no final LF |
+| modules | 449 |
+| procedures | **3,252** (2,663 subroutine + 589 function; `program`/96 and `interface`/371 are separate symbol kinds) |
 | programs / interfaces / derived types | 96 / 371 / **181** declaration rows = **175** distinct names (6 names are declared twice, a production copy plus a per-model copy) |
-| call sites | **20,365** → 15,316 resolved, 5,049 unresolved |
-| call sites under a `#if` (of which negated) | 3,216 (577) |
-| `var_uses` rows / in scope / under a gate | 230,433 / 126,023 / 43,631 |
-| namelist declarations / distinct keys | **7,948** / 784 |
-|   of which in `&in1` | 7,788 |
-| `parameter` constants (all kinds) | **2,389** |
+| call sites | **20,919** → 15,421 resolved, 5,498 unresolved |
+| call sites under a `#if` (of which negated) | 3,740 (577) |
+| `var_uses` rows / in scope / under a gate | 231,354 / 126,077 / 43,637 |
+| namelist declarations / distinct keys | **7,990** / 786 |
+|   of which in `&in1` | 7,830 |
+| `parameter` constants (all kinds) | **2,392** |
 | derived-type components | **1,536** rows = 1,274 `field` + 262 `binding` (type-bound procedures), owned by **175** type names (154 of them declare fields; the other 21 carry only bindings) |
 |   of which `field` rows declared as arrays (`dimension(...)`) | **394** |
-| `use` statements | 6,518 |
-| symbols with a doc sentence | 1,831 of 3,845 |
-| symbols under an `#ifdef` guard | 162 |
-| files reaching the compiled binary | **551** of 751 `.f90` files (the remaining 2 of 753 are fixed-format `.f` — `grids/grid_utils/RFT2.f`, `plots/ppplib.f` — and `extract_build.py` does not map them) |
-| files differing from `github/develop` | 111 |
-| entry programs / files reachable from one | 96 / 603 |
+| `use` statements | 6,583 |
+| symbols with a doc sentence | 1,831 of 3,900 |
+| symbols under an `#ifdef` guard | 213 |
+| files reaching the compiled binary | **551** of 756 `.f90` files (the remaining 2 of 758 are fixed-format `.f` — `grids/grid_utils/RFT2.f`, `plots/ppplib.f` — and `extract_build.py` does not map them) |
+| files differing from `github/develop` | 115 |
+| entry programs / files reachable from one | 96 / 608 |
 | files no entry can reach | 54 |
-| `jsonl/cards_procs.jsonl` | 3,293 cards — one per subroutine/function **and** program |
-| `jsonl/cards_modules.jsonl` | 448 module cards |
-| `jsonl/cards_files.jsonl` | 753 file cards |
-| `jsonl/edges_calls.jsonl` | 15,316 resolved caller→callee edges |
-| `jsonl/edges_uses.jsonl` | 6,102 module dependency edges |
+| `jsonl/cards_procs.jsonl` | 3,348 cards — one per subroutine/function **and** program |
+| `jsonl/cards_modules.jsonl` | 449 module cards |
+| `jsonl/cards_files.jsonl` | 758 file cards |
+| `jsonl/edges_calls.jsonl` | 15,421 resolved caller→callee edges |
+| `jsonl/edges_uses.jsonl` | 6,117 module dependency edges |
 
 <!-- END SYNCED NUMBERS -->
 

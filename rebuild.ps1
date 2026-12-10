@@ -17,7 +17,7 @@
 #
 # Usage:  .\rebuild.ps1 [-Source <tree>] [-Model <modelNNN>]
 param(
-    [string]$Source = 'K:\JOREK_code_data\source\JOREK_sputoff_bc53cc561',
+    [string]$Source = 'K:\JOREK_code_data\source\JOREK_sputoff_02e54861',
     [string]$Model  = 'model600'
 )
 $ErrorActionPreference = 'Stop'

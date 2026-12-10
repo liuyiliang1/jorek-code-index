@@ -129,7 +129,7 @@ t['files'] = con.execute('SELECT COUNT(*) FROM files').fetchone()[0]
 # stale counts AND was being read as if it used the same definition as §4. A
 # gate that recomputes both, with the definition each one states, is the only
 # way to keep them from drifting apart again.
-_SRC = os.path.join(ROOT, 'source', 'JOREK_sputoff_bc53cc561')
+_SRC = os.path.join(ROOT, 'source', 'JOREK_sputoff_02e54861')
 _MOD = re.compile(r'^\s*module\s+\w+\s*$', re.I)
 _PP = re.compile(r'^#\s*(if|elif|ifdef|ifndef)\b(.*)$', re.I)
 _PP_KW = {'if', 'elif', 'ifdef', 'ifndef', 'defined', 'else', 'endif'}
@@ -234,7 +234,7 @@ expect(r'and (\d+) derived-type declaration rows', t['n_typerows'], 'type rows')
 expect(r'(\d+) distinct type names', t['n_typenames'], 'distinct type names')
 # --- §4: #ifdef-only, whole tree -------------------------------------------
 for _sym, _want in (('USE_FFTW', 131), ('WITH_TiTe', 83), ('fullmhd', 67),
-                    ('WITH_Impurities', 40), ('USE_HDF5', 39)):
+                    ('WITH_Impurities', 40), ('USE_HDF5', 40)):
     _got = t['guards_ifdef'].get(_sym, 0)
     if _got != _want:
         bad.append('§4 #ifdef count for %s: README says %d, tree says %d'

@@ -23,7 +23,7 @@ import re
 import sqlite3
 import sys
 
-ROOT = r"K:\JOREK_code_data\source\JOREK_sputoff_bc53cc561"
+ROOT = r"K:\JOREK_code_data\source\JOREK_sputoff_02e54861"
 DB = r"K:\JOREK_code_data\db\jorek.db"
 
 SAMPLE = [

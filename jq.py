@@ -113,7 +113,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = HERE
 DB   = os.path.join(ROOT, 'db', 'jorek.db')
 JL   = os.path.join(ROOT, 'jsonl')
-SRC  = os.path.join(ROOT, 'source', 'JOREK_sputoff_bc53cc561')
+SRC  = os.path.join(ROOT, 'source', 'JOREK_sputoff_02e54861')
 assert os.path.exists(DB), f'index database not found at {DB}'
 
 def conn():

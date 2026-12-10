@@ -37,19 +37,19 @@ python jq.py effective z_end    # 冒烟测试：应看到 21 个站点、19 COM
 
 | 东西 | 路径 | 备注 |
 |---|---|---|
-| 查询入口 | `K:\JOREK_code_data\jq.py` | 207,898 B，19 个 verb |
-| 索引库 | `K:\JOREK_code_data\db\jorek.db` | 93,155,328 B，SQLite |
-| 源码树（只读） | `K:\JOREK_code_data\source\JOREK_sputoff_bc53cc561\` | `feature/sputtering_official_lyl` @ `bc53cc561` |
+| 查询入口 | `K:\JOREK_code_data\jq.py` | 238,722 B，19 个 verb |
+| 索引库 | `K:\JOREK_code_data\db\jorek.db` | 93,671,424 B，SQLite |
+| 源码树（只读） | `K:\JOREK_code_data\source\JOREK_sputoff_02e54861\` | `feature/sputtering_official_lyl` @ `02e548613` |
 | 构建脚本 | `K:\JOREK_code_data\build\*.py` | 16 个阶段 + `sync_readme_numbers.py` |
 | 一键重建 | `K:\JOREK_code_data\rebuild.ps1` | 19 步；**禁止手按任意顺序单跑构建脚本**（见 README §7） |
-| 回归门 | `K:\JOREK_code_data\build\regress_all.py` | 39 例覆盖 19 个 verb；每步改完必须全绿 |
-| 最新重建日志 | `K:\JOREK_code_data\tmp\_rebuild_r14.log` | 363 行，末尾有 stamp + 39/39 + POSTCHECK OK |
-| 历史探针 | `K:\JOREK_code_data\tmp\` | 约 100 个一次性脚本（`_q_*.py` / `r*.py`），是各轮审计的证据，**别删** |
+| 回归门 | `K:\JOREK_code_data\build\regress_all.py` | 41 例覆盖 19 个 verb；每步改完必须全绿 |
+| 最新重建日志 | `K:\JOREK_code_data\tmp\_rebuild_r16.log` | 339 行；19 步里第 19 步因 README prose 数字先红，修完后手跑 41/41 + POSTCHECK OK（见 §10.10） |
+| 历史探针 | `K:\JOREK_code_data\tmp\`（123 个 `*.py`）+ `build\old_probes_*/`（294 个） | 一次性脚本，是各轮审计的证据，**别删** |
 
-**当前版本戳**（实测）：`build_version = v4-20261210-181615`，`index_content_md5 = 8efc3b2e…`，
-`build 2026-12-10 18:16:15`，`files=753 call_sites=20365`。
+**当前版本戳**（实测）：`build_version = v4-20261210-224717`，`index_content_md5 = fb323876…`，
+`build 2026-12-10 22:47:17`，`files=758 call_sites=20919`。
 
-**规模**（实测自 DB）：753 文件 / 333,877 行 Fortran / 448 模块 / 3,845 符号 / 20,365 call site
+**规模**（实测自 DB）：758 文件 / 337,843 行 Fortran / 449 模块 / 3,900 符号 / 20,919 call site
 （15,316 解析到 file:line，3,870 外部库，1,179 未解析）/ 230,433 var_uses / 7,948 namelist 声明 / 784 key /
 2,389 `parameter` 常量 / 1,536 组件行（1,274 field + 262 binding）/ 175 个派生类型。
 
@@ -328,3 +328,47 @@ Final: `POSTCHECK OK` / `41/41` / `README prose in sync` / `all verbs OK`。
 index: v4-20261210-204742  b26758c1  built 2026-12-10 20:47:42  files=753 call_sites=20365
 POSTCHECK OK / STAMP OK / 41-41 cases / README prose numbers agree with the DB
 ```
+
+
+### 10.10 换快照：`bc53cc561` → `02e548613`（2026-12-10 22:13–23:09）
+
+用户 m01900：「远端github里面的sputtering-official更新了，你看看。然后跟着更新一下库」。
+
+- **新 HEAD `02e548613`**（2026-12-10）比旧 `bc53cc561` 多 3 个提交，25 文件 +181/−94：
+  `965a4ced3` grid per-leg 中间转折点 `n_leg_mid_1/_2`；`dc64bc71b` 腿名标签；
+  `02e548613` 腿锚点排序 + 拒绝私有通量折返点。`git merge-base --is-ancestor
+  3e6cc8053 02e548613` 仍为 **true**（§1 那段论证不变，只换 sha/日期）。
+- **diff vs `develop`（`9b0a9ba3e`）：215 行 = M146 / A64 / D5**，存
+  `build/_sput_vs_develop.txt`，头四行 `===BASE/===HEAD/===COUNT/===REPRO`；
+  旧 211 版备份成 `.bak_bc53cc561`。`build/postcheck.py` 现在从 `===COUNT`
+  读期望行数（不再写死 211），截断/手改仍会被头行与行数不一致抓到。
+- **快照解包**：`source/JOREK_sputoff_02e54861/`（1810 文件 / 768 `.f90`）。
+  Windows `tar` 建不了符号链接（10 个链接 + 目录链接 `non_regression_tests`
+  → `reg_tests`，报 `Can't create '\\?\K:\...'`，不是空间问题）⇒
+  `tmp/_extract_snapshot.py` 解析目标成员写实体、目录链接建成到 `reg_tests`
+  的 junction。`non_regression_tests/unit_tests` 报过的 "missing 1" 随 junction
+  消失；`os.walk` 实测仍只看到 **758** 个 Fortran 文件，没有重复遍历。
+- **全库换路径**：54 个 `.py`/`.ps1` 的 `JOREK_sputoff_bc53cc561` →
+  `JOREK_sputoff_02e54861`（`jq.py:116`、`rebuild.ps1:20` 已断言）。旧快照目录
+  **仍在 `source/`、未删**（它不再是任何脚本的默认值）。
+- **重建结果**（`v4-20261210-224717` / `fb323876` / `files=758 call_sites=20919`）：
+  758 文件 / 337,843 行 / 449 模块声明 / 3,900 符号 / 20,919 call site；
+  light 551 编译 + 205 死（model-only 198 + 其他 7）；`changed` 115（215 里
+  100 个 D/未索引行不进 `files`），其中 93 编译、22 不在本 build。
+- **数字漂移**：新 DB 让 14 项手写数字过期，`check_readme_prose.py` 全部点出
+  （scale 行、`USE_HDF5` §4 表、guard 覆盖 162→213/3,845→3,900/448→449、
+  dead 194→198、6→7、`util/` 4→5、model600 8,687→8,688、宏 3,216/20,365→
+  3,740/20,919、`param` 1,309/2,389→1,312/2,392、空 doc 1,538/3,197→
+  1,593/3,252、9 文件表 753→758、`locals_vars` 69,933/7,156→70,763/7,162）。
+  其中三处**改的是工具本身**，不是文案：
+  - `check_readme_prose.py` 的 §4 冻结表 `USE_HDF5 39 → 40`（新树多一处 `#ifdef`）。
+  - `export_cards.py` 的 HEAD/sha/分支说明改成从 `_sput_vs_develop.txt` 头读
+    （原来硬编码 `bc53cc561` 与 "111 indexed of 211"）；目录名不能由 sha 拼出来
+    （短 sha 长度不固定：`bc53cc561` 9 位、`02e54861` 8 位），改成在 `source/`
+    里找含 `head[:8]` 的目录。
+  - `check_readme_prose.py` 的 `_SRC` 随全库替换指向新目录（否则拿旧树比数）。
+- **最终**：`POSTCHECK OK` / `41/41` / `README prose in sync` / `lists in sync`
+  / `all verbs OK`；`FACTS.md` 已用新 DB 重生成（头行 = `JOREK_sputoff_02e54861`
+  @`02e548613`，changed 115 indexed of 215）。
+- **回归门第一次跑是红的**：19/19 停在 README prose 的 `locals_vars` 一项，
+  修完数字后手跑 41/41（`tmp/_rebuild_r16.log` 记着这次红与原因）。

@@ -34,7 +34,7 @@ import re
 import sqlite3
 
 DB = r"K:\JOREK_code_data\db\jorek.db"
-SRC = r"K:\JOREK_code_data\source\JOREK_sputoff_bc53cc561"
+SRC = r"K:\JOREK_code_data\source\JOREK_sputoff_02e54861"
 PRESET = 'preset_parameters'
 
 RE_DOC = re.compile(r'!<\s*(.*)')

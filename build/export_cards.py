@@ -200,9 +200,37 @@ for _nm, _n in top_names:
     if cand:
         top.append((cand[0], cand[1], cand[2], _n, cand[3]))
 
+# The branch head and the size of the changed-vs-develop list live in ONE place:
+# the header of build/_sput_vs_develop.txt. Re-exporting after a new snapshot
+# export must not require editing this file (it used to hardcode both).
+_hdr = os.path.join(os.path.dirname(os.path.abspath(DB)), '..', 'build',
+                    '_sput_vs_develop.txt')
+_head = _base = 'unknown'
+_nchg = 0
+if os.path.exists(_hdr):
+    with io.open(_hdr, encoding='utf-8') as _f:
+        for _ln in _f:
+            if _ln.startswith('===HEAD '):
+                _head = _ln.split()[1][:9]
+            elif _ln.startswith('===BASE '):
+                _base = _ln.split()[1][:9]
+            elif _ln.startswith('===COUNT '):
+                _nchg = int(_ln.split()[1])
+# The export directory is named after the SHORT sha of the branch head, and the
+# short length is not derivable from the sha itself (bc53cc561 was 9 chars,
+# 02e54861 is 8) -- read the directory that actually exists.
+_srcdir = os.path.join(os.path.dirname(os.path.abspath(DB)), '..', 'source')
+_srcs = sorted(d for d in os.listdir(_srcdir)
+               if d.startswith('JOREK_sputoff_')
+               and os.path.isdir(os.path.join(_srcdir, d)))
+# Prefer the export that belongs to this branch head (the old snapshot stays on
+# disk as an archive; alphabetical order would pick it because 'b' > '0').
+_matching = [d for d in _srcs if _head[:8] in d]
+_srcname = (_matching or _srcs or ['JOREK_sputoff_unknown'])[-1]
+
 lines = ["# JOREK source index — FACTS", "",
-         "**Source tree** `K:\\JOREK_code_data\\source\\JOREK_sputoff_bc53cc561` = "
-         "branch `feature/sputtering_official_lyl` @ `bc53cc561` (github `liuyiliang1/develop_lyl`).", "",
+         f"**Source tree** `K:\\JOREK_code_data\\source\\{_srcname}` = "
+         f"branch `feature/sputtering_official_lyl` @ `{_head}` (github `liuyiliang1/develop_lyl`).", "",
          "| quantity | value |", "|---|---|",
          f"| Fortran files | {st['files']} |",
          f"| Fortran lines | {st['lines']:,} |",
@@ -213,7 +241,7 @@ lines = ["# JOREK source index — FACTS", "",
          f"| call sites to external libs (MPI/HDF5/FFTW/MUMPS/...) | {st['external']:,} |",
          f"| call sites still unresolved | {st['unresolved']:,} |",
          f"| entry points (programs) | {st['entries']} |",
-         f"| files changed vs `github/develop` (`bc53cc561` vs `9b0a9ba3e`) | {st['changed']} indexed of 211 in the diff |", "",
+         f"| files changed vs `github/develop` (`{_head}` vs `{_base}`) | {st['changed']} indexed of {_nchg} in the diff |", "",
          "## Most-called procedures (fan-in)", "",
          "Counted per NAME from the `calls` table (`name_calls`), exactly like `jq.py hot`:",
          "unit-test framework (`tools/fruit/`), `*/tests/`, and the `tr_module` memory",

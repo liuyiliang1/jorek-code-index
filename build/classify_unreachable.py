@@ -13,7 +13,7 @@ This prints the classification so the README can state it instead of guessing.
 import sqlite3, re, os, sys, io, collections
 
 sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
-SRC = r'K:\JOREK_code_data\source\JOREK_sputoff_bc53cc561'
+SRC = r'K:\JOREK_code_data\source\JOREK_sputoff_02e54861'
 DB  = r'K:\JOREK_code_data\db\jorek.db'
 
 db = sqlite3.connect(DB)
