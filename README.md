@@ -905,7 +905,7 @@ nothing to do with the code.
 Refreshing the source tree first (no history, from the cluster):
 
 ```bash
-ssh -p 20022 liuyiliang@10.8.128.179 \
+ssh -p <PORT> <user>@<cluster-host> \
   "cd ~/projects/gitee_JOREK/jorek_dlut && git archive feature/sputtering_official_lyl" \
   | tar -xz -C K:/JOREK_code_data/source/JOREK_sputoff_<commit>
 ```
