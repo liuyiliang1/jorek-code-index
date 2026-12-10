@@ -1,0 +1,88 @@
+﻿index: v4-20261210-034505  d6e0cef3  built 2026-12-10 03:45:05  files=753 call_sites=20365
+31 site(s) for 'n_open'  (6 assign, 25 read)   [1 of the assigns are the DEFAULT, in preset_parameters]
+  in JOREK2
+      jorek2_main.f90:468   call grid_xpoint(node_list,element_list,n_flux,n_open,n_private,n_leg,n_tht,xr_closed,  &
+        when: NOT ((xcase .ge. UPPER_XPOINT) .or. (RZ_grid_inside_wall))
+        couples with: rz_grid_inside_wall,xcase
+        inside if @459: regrid
+        inside if @460: xpoint
+  in bootstrap_get_averaged_j_spline
+      models/mod_bootstrap_functions.f90:430   n_psi  = n_flux + n_open + n_outer
+    = models/mod_bootstrap_functions.f90:433   n_open  = n_open  * n_spline_vtk / n_psi
+        when: xcase .eq. DOUBLE_NULL
+        couples with: xcase
+    = models/mod_bootstrap_functions.f90:436   n_open  = n_open  * n_spline_vtk / n_psi
+        when: xcase .ne. DOUBLE_NULL
+        couples with: xcase
+      models/mod_bootstrap_functions.f90:439   n_psi = n_flux + n_open + n_outer
+      models/mod_bootstrap_functions.f90:441   n_psi = n_flux + n_open + n_outer
+      models/mod_bootstrap_functions.f90:463   n_grids(3) = n_open   ; n_grids(4) = n_outer  ; n_grids(5) = n_inner
+  in bootstrap_get_q_and_ft_splines
+      models/mod_bootstrap_functions.f90:649   n_psi  = n_flux + n_open + n_outer
+    = models/mod_bootstrap_functions.f90:652   n_open  = n_open  * n_spline / n_psi
+        when: xcase .eq. DOUBLE_NULL
+        couples with: xcase
+    = models/mod_bootstrap_functions.f90:655   n_open  = n_open  * n_spline / n_psi
+        when: xcase .ne. DOUBLE_NULL
+        couples with: xcase
+      models/mod_bootstrap_functions.f90:658   n_psi = n_flux + n_open + n_outer
+      models/mod_bootstrap_functions.f90:660   n_psi = n_flux + n_open + n_outer
+      models/mod_bootstrap_functions.f90:682   n_grids(3) = n_open   ; n_grids(4) = n_outer  ; n_grids(5) = n_inner
+  in broadcast_phys
+      communication/broadcast_phys.f90:660   call MPI_PACK(n_open,                 1,MPI_INTEGER,buffer,bufsize,position,MPI_COMM_WORLD,ierr)
+    = communication/broadcast_phys.f90:1699   call MPI_UNPACK(buffer,bufsize,position,n_open,		  1,MPI_INTEGER,MPI_COMM_WORLD,ierr)
+  in equilibrium
+      models/equilibrium.f90:619   n_grids(3) = 2*n_open   ; n_grids(4) = 2*n_outer  ; n_grids(5) = 2*n_inner
+        when: xpoint2 .and. (n_flux .gt. 1)
+        couples with: n_flux
+      models/equilibrium.f90:636   if (xcase2 .eq. LOWER_XPOINT) surface_list%n_psi = 2*n_flux + 2*n_open + 2*n_private
+        when: xpoint2 .and. (n_flux .gt. 1)
+        couples with: n_flux
+      models/equilibrium.f90:637   if (xcase2 .eq. UPPER_XPOINT) surface_list%n_psi = 2*n_flux + 2*n_open + 2*n_up_priv
+        when: xpoint2 .and. (n_flux .gt. 1)
+        couples with: n_flux
+      models/equilibrium.f90:638   if (xcase2 .eq. DOUBLE_NULL ) surface_list%n_psi = 2*n_flux + 2*n_open + 2*n_outer + 2*n_inner + 2*n
+        when: xpoint2 .and. (n_flux .gt. 1)
+        couples with: n_flux
+  in flux_grid
+      core/mod_flux_grid.f90:45   if(my_id == 0 ) call grid_upper_xpoint_wall(node_list,element_list,n_flux,n_open,n_up_priv,n_up_leg,
+        when: (xcase .eq. UPPER_XPOINT) .and. (n_wall_blocks .eq. 0)
+        couples with: n_wall_blocks,xcase
+        inside if @38: my_id == 0
+        inside if @40: xpoint
+        inside if @42: (xcase .ge. UPPER_XPOINT) .or. (grid_to_wall .and. (n_wall_blocks .gt. 0)) .or. RZ_grid_inside_wall
+        inside if @43: grid_to_wall
+      core/mod_flux_grid.f90:57   call grid_xpoint(node_list,element_list,n_flux,n_open,n_private,n_leg,n_tht,xr_closed,   &
+        when: .not. grid_to_wall
+        couples with: grid_to_wall
+        inside if @38: my_id == 0
+        inside if @40: xpoint
+        inside if @42: NOT ((xcase .ge. UPPER_XPOINT) .or. (grid_to_wall .and. (n_wall_blocks .gt. 0)) .or. RZ_grid_inside_wall)
+      core/mod_flux_grid.f90:62   if(my_id == 0 ) call grid_xpoint_wall(node_list,element_list,n_flux,n_open,n_private,n_leg,n_leg_out
+        when: grid_to_wall
+        couples with: grid_to_wall
+        inside if @38: my_id == 0
+        inside if @40: xpoint
+        inside if @42: NOT ((xcase .ge. UPPER_XPOINT) .or. (grid_to_wall .and. (n_wall_blocks .gt. 0)) .or. RZ_grid_inside_wall)
+  in grid_double_xpoint
+      grids/grid_double_xpoint.f90:95   n_grids(3) = n_open   ; n_grids(4) = n_outer  ; n_grids(5) = n_inner
+      grids/grid_double_xpoint.f90:136   n_psi           = n_flux   + n_open   + n_outer   + n_inner   + n_private   + n_up_priv + 1
+  in grid_double_xpoint_inside_wall
+      grids/grid_double_xpoint_inside_wall.f90:138   n_grids(3) = n_open   ; n_grids(4) = n_outer  ; n_grids(5) = n_inner
+      grids/grid_double_xpoint_inside_wall.f90:179   n_psi           = n_flux   + n_open   + n_outer   + n_inner   + n_private   + n_up_priv + 1
+  in jorek2vtk_GaussVortTerms
+      diagnostics/jorek2vtk_GaussVortTerms.f90:277   write(*,*) 'n_open                 = ', n_open
+      diagnostics/jorek2vtk_GaussVortTerms.f90:1184   n_element_less_private = n_flux * n_tht + n_open * (n_tht)
+      diagnostics/jorek2vtk_GaussVortTerms.f90:1215   do j=( i - n_open*(n_tht + 2*(n_leg)) ),element_list%n_elements
+  in log_parameters
+      models/mod_log_params.f90:298   write(*,INTG_FMT) 'n_open                ', n_open
+        when: xpoint
+        couples with: xpoint
+  in preset_parameters
+    D models/preset_parameters.f90:120   n_open       = 5
+  this key is gated together with: xcase(6), n_flux(4), grid_to_wall(2), n_wall_blocks(1), rz_grid_inside_wall(1), xpoint(1)
+  (out of scope: 408 occurrence(s) were left out of the 31
+   above. 217 of them are DUMMY ARGUMENTS -- the value arrives from the
+   call site, not from the namelist: grid_xpoint_wall(92), grid_upper_xpoint_wall(92), grid_xpoint(33))
+   The other 191 are same-named locals in files that never
+   `use` the host module -- e.g. a file that declares its own n_open

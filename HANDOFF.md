@@ -1,0 +1,330 @@
+# 交接文档 — JOREK 源码索引库（K:\JOREK_code_data）
+
+> 写给**没有任何上下文的新会话**。上一轮会话（session-e44d800d）于 2026-12-10 18:33 因上下文超限（上游报 `requested 4,456,125 tokens > 1048576`）终止，无法续用。
+> 本文件由 2026-12-10 18:47 的核查会话写成；凡标「实测」的，都是本轮亲自跑出来的，不是转述。
+
+---
+
+## 0. 30 秒上手
+
+```powershell
+cd K:\JOREK_code_data
+chcp 65001                      # 不做这一步，README 和所有输出都是乱码（鈥?）
+python jq.py                    # 无参数会打印全部 19 个 verb 的用法
+python jq.py effective z_end    # 冒烟测试：应看到 21 个站点、19 COMPILED
+```
+
+先读 `README.md`（996 行 / 77,848 B，§0 三问三命令、§5 Traps、§6.1b 三十八个 parser bug、§7 重建流程），
+再读 `FACTS.md`（源树版本 + 规模表）。**不要**从头读 335k 行 Fortran —— 这个库存在的唯一理由就是让你不读它。
+
+---
+
+## 1. 这个库是干什么的
+
+用户的原始要求（2026-12-09 05:40 原话）：
+
+> 「你可以把这个 jorek_dlut 中的 new_sputtering_lyl 里面从 kinetic_main 和从 jorek2_main 出发，弄成一个网状的，类似数据库一样的结构，放到本地，这样，就方便你后续理解代码了……注意，**不是改代码，而是阅读**」
+
+次日的验收标准（10:16 原话）：
+
+> 「我希望能细致到，比如我问一个 input 参数，外来 agent 可以快速通过这个索引知道这个参数的功能是什么？用的哪个路径。知道某个函数有什么用，知道如果想要更改，哪些地方可以作为切入点等。你可以多尝试几次让子 agent 进行调用检查，可以并行多来几个子 agent」
+
+⇒ **这是给 LLM 用的查询工具，不是给文献用的文档。**验收方式是「一个不知道背景的 agent 拿它能不能答对问题」，所以每轮都用**冷启动子 agent**（不给任何背景）去审计它，让它自己找漏洞。项目里 `r14` 那一轮就是这么来的。
+
+---
+
+## 2. 关键路径
+
+| 东西 | 路径 | 备注 |
+|---|---|---|
+| 查询入口 | `K:\JOREK_code_data\jq.py` | 207,898 B，19 个 verb |
+| 索引库 | `K:\JOREK_code_data\db\jorek.db` | 93,155,328 B，SQLite |
+| 源码树（只读） | `K:\JOREK_code_data\source\JOREK_sputoff_bc53cc561\` | `feature/sputtering_official_lyl` @ `bc53cc561` |
+| 构建脚本 | `K:\JOREK_code_data\build\*.py` | 16 个阶段 + `sync_readme_numbers.py` |
+| 一键重建 | `K:\JOREK_code_data\rebuild.ps1` | 19 步；**禁止手按任意顺序单跑构建脚本**（见 README §7） |
+| 回归门 | `K:\JOREK_code_data\build\regress_all.py` | 39 例覆盖 19 个 verb；每步改完必须全绿 |
+| 最新重建日志 | `K:\JOREK_code_data\tmp\_rebuild_r14.log` | 363 行，末尾有 stamp + 39/39 + POSTCHECK OK |
+| 历史探针 | `K:\JOREK_code_data\tmp\` | 约 100 个一次性脚本（`_q_*.py` / `r*.py`），是各轮审计的证据，**别删** |
+
+**当前版本戳**（实测）：`build_version = v4-20261210-181615`，`index_content_md5 = 8efc3b2e…`，
+`build 2026-12-10 18:16:15`，`files=753 call_sites=20365`。
+
+**规模**（实测自 DB）：753 文件 / 333,877 行 Fortran / 448 模块 / 3,845 符号 / 20,365 call site
+（15,316 解析到 file:line，3,870 外部库，1,179 未解析）/ 230,433 var_uses / 7,948 namelist 声明 / 784 key /
+2,389 `parameter` 常量 / 1,536 组件行（1,274 field + 262 binding）/ 175 个派生类型。
+
+---
+
+## 3. 三个工作流（记住这三个，其余都是细节）
+
+```
+(A) 参数：这个 input 参数干什么、流到哪
+    jq.py nml <key>        # 组、声明数、默认值、枚举提示
+    jq.py use <key>        # 每个读写站点 + 套着它的 `when:` 条件 + 与它同门控的兄弟键
+    jq.py effective <key>  # 这个键改了对当前 MODEL 到底有没有影响
+
+(B) 函数：这个子过程干什么、谁调它
+    jq.py find <name>      # 定义（含 model 目录下的同名副本）
+    jq.py who  <name>      # 调用点，按调用者文件分组（type-bound 单独列 `%binding(...)`）
+    jq.py call <name>      # 它调了谁（已解析的边）
+    jq.py chain <A> <B>    # 最短调用路径，每一跳带门控
+    jq.py knife <keyword>  # 改动切入点（见 C）
+
+(C) 改行为：我想改 X，从哪切
+    jq.py knife <keyword>  # 排序靠"调用者少 + 有 doc + 生产代码 + 有门控"的候选
+```
+
+其余 verb：`mod` `comp` `file` `entry` `dead` `hot` `search` `changed` `build` `builddirs`。
+
+**`use` 的读法**：`=` 是赋值、空格是读；`when:` 行是包着它的 `if` —— 「这条线只有在 `grid_to_wall` 打开时才走」就是从这里读出来的；
+末尾 `gated together with:` 是总在同一个条件里一起出现的 key，也就是"捆在一组里的旋钮"。
+
+---
+
+## 4. 已经做完的（不要重做）
+
+上一会话建了 goal（`goal-55517d04`，40 轮上限）并跑完 11 个自动轮 + 14 轮冷审计，五件优先级**全部落地并实测有效**：
+
+| # | 原文目标 | 现状（实测） |
+|---|---|---|
+| ④ | 每个 verb 输出索引版本戳 + 重建期告警 | 每个 verb 首行打印 `index: v4-…` ✅ |
+| ① | `integer, parameter ::` 常量入索引（`params` 表 + `param` verb） | `params` 2,389 行，`param` 可用，带 `[ARRAY BOUND]` 标注 ✅ |
+| ② | 派生类型 `%field` 的 use site 进 `var_uses` | `components` 1,536 行（含 262 binding），`comp` 可用 ✅ |
+| ③ | gate 分层存储 | `var_uses.in_scope` + `gate` 列 ✅ |
+| ⑤ | knife 结构化升级 | 排序 + `also defined in:` + 门控链 ✅ |
+
+r14 冷审计（20,304 字符，全文存 `K:\deepseek-harness\tmp\session_inspect\r14_audit.md`）的结论是：
+**"结构/导航可信，knob 级接线不可信"**，而它抓到的**唯一一个致命缺陷已经修好** ——
+
+- 缺陷：`effective` / `use` 把活着的 namelist key 判成 `INERT by absence`（"设了也没用，没人消费它"）。
+- 根因：`build\scope_var_uses.py` 第二遍把 `params.scope` 无条件塞进 host map，
+  于是三个 **MPI 测试模块**里的同名 `parameter` 常量（`Z_end = 5.d-1` 之类）劫持了 host，
+  `z_end` / `r_end` / `r_begin` / `z_begin` / `n_iter` / `phimax` / `r_init` / `z_init` 全被判死，另 13 个被截断（`r0` 2,578→2）。
+- 修法：`params.scope` 降为**兜底**，只在 `nml_vars` 找不到宿主时才用；`effective` 遇到"有 in_scope 行但全被排除"时改说"无法分类"而非"INERT"。
+- **实测已修**：`python jq.py effective z_end` → `21 in-scope site(s): 19 COMPILED / 2 not compiled`，`VERDICT: PARTIAL`；
+  `use z_end` 正常列出 21 个站点；`changed <不存在的路径>` 现在正确 `exit 1`（r14 报告时是 exit 0）。
+
+r14 的其余三项指控（README 版本号、181 vs 175、`1,536 fields`）**已在 19:32 那一轮全部修掉**，逐条证据在 §5.1 / §5.2。
+
+### 4.1 这一轮新加的三道闸（都是"原本会静默失败"的那一类）
+
+| 闸 | 在哪 | 抓什么 |
+|---|---|---|
+| header 版本号重写 | `build\sync_readme_numbers.py` | 原本 `re.subn()` 在 `if d.get('build_version')` 里（key 名错了），**永不执行**且 `--check` 永不失败；现在是 `d['version']` + 断言恰好替换 1 次 |
+| `changed` 出处不变式 | `build\postcheck.py` | `_sput_vs_develop.txt` 被截断/过期会静默少报分支改动；现在断言 211 行、M/A∩索引 == `files.chg`、无 D 命中索引 |
+| 版本戳自洽 | `rebuild.ps1`（post-check 段） | `stamp_index.py` 的 md5 排除 `build_meta` 自身 ⇒ 戳坏了也照样打印；现在 `verify_stamp.py` 进链，哈希不符即 `throw` |
+
+> ⚠ 最后一条是**本轮新加、还没被一次完整 `rebuild.ps1` 跑过**的（加它时审计 agent 正在读 DB，不能中途重建）。
+> 手动单跑 `python build\verify_stamp.py` = exit 0 / `STAMP OK`；`rebuild.ps1` 已过 PowerShell 语法解析（582 tokens）。
+> 下次重建时确认它在 post-check 段打印 `STAMP OK` 而不抛异常。
+
+---
+
+## 5. 上一轮列的四个待办 —— 2026-12-10 19:32 这一轮已全部处理
+
+> **结论先行**：5.1 / 5.2 已修并由一次完整重建实证；**5.3 是测量假象，代码本来就是对的**；
+> 5.4 从"无法核实"变成"一条命令可复现"，并已收进 `postcheck.py`。
+> 改动的文件：`build\sync_readme_numbers.py`、`build\postcheck.py`、`build\_sput_vs_develop.txt`（只加自描述头）、`README.md`。
+
+### 5.1 README 版本号 —— 已修，根因比原诊断深一层
+
+原诊断「18:19 修完还没再跑过」**不成立**。真因：`sync_readme_numbers.py` 的 header 重写是**死代码** ——
+`counts()` 把戳存成 `d['version']`，`main()` 却判 `d.get('build_version')`（永远 `None`），
+所以正则从不执行；而 `--check` 是拿"未经改动的文本"去和 README 比，永远相等 ⇒ **这个闸永远不会失败**。
+修完再跑一百次也不会对齐。
+
+修法：改读 `d['version']`，`re.subn()` 断言**恰好替换 1 次**、否则 `return 1`；顺带同步 header 的 `Last built: YYYY-MM-DD`。
+实证：手动同步后 `--check` = 0；19:32 跑完整 `rebuild.ps1`（599.9 s，POSTCHECK OK）后，
+header 与 §8 表内的 `index:` 行同为 **`v4-20261210-193248`**。
+
+### 5.2 三处数字 —— 已修，并先把口径算清
+
+| 位置 | 原来写的 | 实测（DB） | 现在写的 |
+|---|---|---|---|
+| `README.md:977` vs `:984` | 派生类型 **181** / 类型 **175** | `kind='type'` **181 行 = 175 个不同名字**，6 个名字被 per-model 重复声明（eckstein_* ×3、type_PASTIX_SOLVER、type_thread_eq 等） | 「181 declaration rows = 175 distinct names（6 declared twice）」 |
+| `README.md:559` `:866` `:951` | 「1,536 **fields**」 | 1,536 = **1,274 field + 262 binding**；175 个宿主类型里 154 有 field、21 只有 binding；`dimension()` 394 行全是 field | 「1,536 component rows — 1,274 field + 262 binding」 |
+| `README.md:8` | 旧版本号 | 见 5.1 | 已随重建更新 |
+
+顺带查清的两个相邻疑点（都写进了 README 对应行，避免下一轮再被判成"矛盾"）：
+`cards_procs.jsonl` 是 **3,293** = 2,609 sub + 588 func + **96 program**（所以"3,292 procedure cards"既过期又是错标签）；
+`551 of 751` 与 `753 files` 不矛盾 —— **753 个里只有 751 个是 `.f90`**，`extract_build.py` 只扫 `.f90`，
+漏掉的正是 `grids/grid_utils/RFT2.f`、`plots/ppplib.f` 两个 fixed-form 文件。
+
+### 5.3 「`use` 无参退 -1」—— 推翻，这是测量假象
+
+`python jq.py use > $null 2>&1` ⇒ **exit 2**（正确）。代码 `jq.py:3796` 就是 `sys.exit(2)`。
+HANDOFF 里记的 `-1` 来自 `python jq.py use 2>&1 | Select-Object -First 2` —— 管道读两行后提前终止进程，
+**正是本文件 §6.2 自己记的那个坑**。19 个 verb 无参全扫了一遍：11 个退 2、8 个退 0（无参本来合法），
+没有第三个异常码。已把这条契约写进 `build\regress_all.py` 的 `NOARG_CASES`（否则它会再漂一次）。
+
+### 5.4 `changed` 的出处 —— 已可复现，并加了闸
+
+`build\_sput_vs_develop.txt` 现在自带头：`===BASE`(9b0a9ba3e) / `===HEAD`(bc53cc561) / `===REPRO`（原命令）/ `===VERIFIED`。
+复核结果：集群上 `git -C ~/projects/gitee_JOREK/jorek_dlut diff --name-status --no-renames github/develop bc53cc561`
+= **211 条（142 M / 64 A / 5 D）**，与本文件逐条 path+status 相同；其中落在索引 753 文件内的
+= **111（97 M + 14 A）**，与 `files.chg` 的集合**完全相等**（已用集合比较，不是比计数）；没有 D 落在索引内。
+`postcheck.py` 新增三条断言：列表必须解析出 211 行、M/A 行 ∩ 索引 == 已标记集合、如有 D 命中索引则失败。
+**闸做过了负向测试**：把文件截断到 5 行 ⇒ `POSTCHECK FAILED` / exit 1；恢复后（md5 一致）⇒ OK。
+⚠ 别拿本机 `develop`（4e6a86102）当基线，那是另一条血统，diff 出 741 条。
+
+---
+
+## 6. 坑（全部是实测撞过的，不是想象）
+
+1. **控制台乱码**：PowerShell 读 UTF-8 会把 `—` 显示成 `鈥?`。**先 `chcp 65001`**，或者用支持 UTF-8 的读取工具。文件本身没坏。
+2. **`$LASTEXITCODE` 不可靠**：经 `| Select-Object` 管线后可能被提前截断，出现假的 `EXIT=1` / `EXIT=-1`。
+   要判退出码就 `command > $null; $LASTEXITCODE`，别接管线。
+3. **pwsh 里内联 `python -c "..."` 的引号会被吃掉**（写 `count(*)` 直接报 `无法将"*"项识别`）。
+   一律**写 .py 文件再跑**，`tmp\` 下那一堆 `_q_*.py` 就是这么来的。
+4. **重建期间不要读 DB**：上一轮 `agent-6` 冷审计两次告警"DB IS MID-REBUILD / INCOMPLETE"。重建耗时约 3–10 分钟，期间任何 `effective`/`who` 的结论都不可信。
+5. **重建必须走 `rebuild.ps1`**：19 步有严格顺序（16 构建 → 版本戳 → 读戳的 README 同步 → 回归门 → 两个 post-check）。手按任意顺序单跑构建脚本会让你得到一个"版本号比数据旧"的库 —— 现在这个 5.1 就是这么来的。
+6. **多 frame zstd**：`C:\Users\dell\.dsh\sessions\*\session.v4.jsonl.zstd` 是**多帧追加**的，`zstdDecompressSync` 只解第一帧（会得到几百字节）。
+   要全解必须逐帧扫（逻辑抄 meow-memory 的 `scanFrames`，我在 `K:\deepseek-harness\tmp\session_inspect\decompress.mjs` 留了一份）。
+7. **冷启动审计才是真验收**：不要自己出题自己答（会自洽）。给子 agent 的 prompt 里**不要透露预期答案**，否则它复述你。
+8. **`tmp\` 里那 100 个探针脚本别删**——它们是每轮审计的可复核证据。要清理就 `mv` 到 `tmp\archive_<日期>\`。
+
+---
+
+## 7. 红线
+
+- ★ **`source\` 里的 Fortran 一行都不能改。**用户明确说「不是改代码，而是阅读」。只读。
+- ★ **数据只许归档，不许删除**（DB、日志、探针脚本都算）。
+- ★ **重建期间不要跑别的查询任务**；要改构建脚本，先确认改完准备跑一次完整 `rebuild.ps1`。
+- 每步改完必须 `python build\regress_all.py` **全绿**（39 例 / 19 verb）再往下走。
+- 源树语义基准是 `feature/sputtering_official_lyl`，`model600` 是编译中的 MODEL —— 判"死代码"就看这个。
+
+---
+
+## 8. 建议的下一步（给新会话）
+
+1. **§5 四件 + r15 审计报的 param/effective/use/README/FACTS 已全部收口**（20:47 这一轮，见 §10）。
+   不要再重做，也不要再"修"README 版本号 —— 它现在由 `sync_readme_numbers.py` 在重建链内自动对齐，
+   重建后实测 `v4-20261210-204742`，`--check` 退 0。
+2. **r16 三个冷启动审计已在跑**（分工：CLI 合同与管道 / 语义答案正确性 / 数字口径一致性）。
+   判据不变：**"不知道背景的人挑不出错"**，不是"我觉得好了"；按它报的复现步骤先自己复验一遍再改。
+3. **已知会答错的残留清单在 §10.7**，按"会不会让人做错决定"排序，最上面那条要动类型推断，是独立工程。
+
+---
+
+## 9. 上一会话为什么死（供参考，别重演）
+
+- 17 个 turn、3,995 次 tool call、1,911 个后台 job、4,247 条消息；
+- 最后一轮把上下文撑到 **4,456,125 tokens**（`4200125 in messages + 256000 in completion`），上游硬顶 1,048,576；
+- 切官方 deepseek-flash 后仍是 400 `context_length_exceeded`。
+- **教训**：这种"长跑 + 高频探针"的活，每轮结束要主动 `compress` 折叠已消费的探针输出；
+  一次 `rw` 重活之后不要立刻起新的审计轮，先折一次上下文。
+
+---
+
+## 10. 2026-12-10 20:47 这一轮（r16）：改了什么、还差什么
+
+### 10.1 重建被打断，以及现在怎么做重建
+- 20:26 那次 `.\rebuild.ps1` 死在 `01/19 index`：**DSH 进程重启把子进程一起杀了**，`db\jorek.db` 只剩
+  4,096 B + 20.9 MB WAL。旧现场移到 `tmp\_killed_rebuild_20261210_2026\`（没删）。
+- 20:38 用**脱离 DSH 的独立进程**重跑，日志 `tmp\_rebuild_r16.log`，退出码哨兵 `tmp\_rebuild_r16.exit`：
+  ```
+  Start-Process C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe -NoProfile `
+    -ExecutionPolicy Bypass -Command "<... .\rebuild.ps1 *> tmp\_rebuild_r16.log; $c=$LASTEXITCODE; $c | Out-File tmp\_rebuild_r16.exit>"
+  ```
+- **本机是 PowerShell 5.1，没有 `pwsh`**（`Start-Process pwsh` 报 "cannot find the file specified"）。
+- **`[IO.File]::ReadAllText('相对路径')` 按进程 cwd 解析，不跟 `cd`** ⇒ 一律用绝对路径。
+
+### 10.2 `jq.py` 五处"会答错"的修复
+| verb | 现象 | 根因 | 修法 |
+|---|---|---|---|
+| `build` | 缺表仍 exit 0 | `v_build` 查不到就返回 None，分派器当成功 | 无匹配 → `True`(1)；缺表 → `INCOMPLETE`(3) |
+| `param` | 报出假 bounds | `_isbound` 用"数组名作为子串出现"判界 | 改成括号配对，`volume` 的 13 个假 bounds 消失 |
+| `param` | 同名站点被合并成一条 | 只按名字命中 | 加 name-level 提示行"also N site(s) named X" |
+| `effective` | 把 plumbing 判成 "INERT by absence" | 只认"有调用点" | 新判词 `PLUMBING-ONLY`（只在 use 列表/赋值左边出现过）+ 列出"只在注释里出现"的位置 |
+| `use` | 计数把声明也算进去 | `_isdecl` 按名字匹配 | 改按 `_signature_lines` 的行号判定（`use R_xpoint` 186→114，`use xpoint` 261→254，`use eta` 不变 144） |
+
+### 10.3 `chain` 的泛型跳（原来会答"无路径"）
+`call interp_RZ(...)` 的 `resolved_id` 记的是**接口行**，BFS 到接口就停 ⇒ `chain update_equil_state interp_RZ_1`
+答 "no path <= 6 hops"，而真正的体就在下一跳。新增 `_iface_out()`：访问到接口节点时展开其成员（上限 40、
+同文件优先），`v_chain` / `_alt_paths` / `_avoid_path` 三处 BFS 都接上。实测：
+```
+path in 2 hop(s):
+   interp_RZ       at models/equil_info.f90:287  ->  elements/mod_interp.f90:29
+   %interp_RZ_1    GENERIC member  ->  elements/mod_interp.f90:1045
+```
+回归加 2 条，`41/41 cases (19/19 verbs)`。
+
+### 10.4 管道闸 + postcheck
+- `build/_q_pipeline_audit.py` **原来不存在**（README §8 却拿它当"重建顺序"的权威）。现在补上：
+  解析 `rebuild.ps1` 的步骤表，查 ①每个 ALTER 步骤都在其 recreator 之后 ②postcheck 的 4 个 gate 都被调用；
+  实测三种破坏（删重建 / 挪 postcheck 到 ALTER 之前 / 换末步）都能报。
+- `build/postcheck.py` 末尾接入它；另有 `_sput_vs_develop.txt` 三条不变式（211 行 / `M,A` ∩ 索引 == `files.chg` / 无 `D` 命中索引）。
+
+### 10.5 `FACTS.md` 的扇入改成 name-level
+原来同名多份按行各算各的，`interp_RZ` 只显示 model600 那份的 12 次，而 `hot` 说 420 —— 同一份文件里两个数打架。
+现在按 `name_calls` 聚合、优先取 compiled 代表、死副本标 `[dead copy]`。实测 420 / 344 / 233 / 125 / 114 / 119。
+`LINCOL`、`DLCH` 正确标为死副本（在 `plots/ppplib.f`）。
+
+### 10.6 文档数字（r15 审计报的，逐条复核后改了这些）
+- §0 规模：751 `.f90` + 2 固定格式 `.f`；2,609 sub + 588 func；**371** interfaces；**181 类型行 = 175 个类型名**。
+- §5 trap#1：`203 model directories` → **21 目录 / 257 文件**，203 是"只在本 model 下编译的文件数"；`sources` ×17→×21。
+- §4 守卫表：**原本是对的**（口径 = 只数 `#ifdef`、全树，131/83/67/40/39 全部重算一致）。r15 说它错，
+  是拿"任意预处理行"口径去比。**表头已补口径**，省得下一轮再误判。
+- §6c 守卫表：四个真错 —— 79 distinct(compiled) / 80(tree-wide)、STELLARATOR_MODEL 86、WITH_Impurities 87、
+  WITH_TiTe 83、fullmhd 76；补 "162 of 3,845 symbols, 1 of 448 modules"。
+- §6a build 表：753 = 551 compiled + 194 model-dead + 6 outside models + 2 不编译；model600 **8,687 行**（旧 7,492）。
+- §6d `locals_vars`：**69,933 行 / 7,156 个数组声明**。
+- 退出码段补 `3 = 索引无法判定`（`build` 缺表）。
+- `FACTS.md` 的 `(this folder, one level up)` → `(same folder)`。
+- 两道闸：`sync_readme_numbers.py` 原来读错键（`d['build_version']` vs `counts` 里的 `version`），
+  **版本号重写是死代码、`--check` 永远过** —— 现在按正则 `subn` 回写并断言命中；
+  `check_readme_prose.py` 扩到能重算文件扩展名、模块数、两张守卫表、build 表、`locals_vars` 与 `162/3,845/448`。
+
+### 10.7 还没修的（按"会不会让人答错"排序）
+1. **泛型接口的调用归属**：`who interp_RZ_0` 把 420 个调用点全算给"声明该接口的那个成员"，另两个成员 98/60/257，
+   这是按**假参数个数**分发，不是按实际类型 —— 要修得做 actual-argument 类型推断，是独立工程。
+2. **同名跨模块融合**：`who interp` 把 Eckstein 的 function 版与 FE generic 混成一个名字回答；同 `call`。
+3. **链式分量接收者**：`this%yield%interp(...)` 只有 1/3 个活调用点被认出（`tb_calls` 只取单层 `%`）。
+4. **`dead` 的判据是"注释相邻"**，不是可达性 ⇒ 不能当"死代码"结论；文档写了是启发式，但输出没标。
+5. **`find` 把非 model 的同名副本标成 "model copy"**。
+6. **`call <目标>` 不提示目标本身是 dead 副本**（`chain`/`who` 标了）。
+
+### 10.9 r16 第二轮：CLI 语义 + README 数字（2026-12-10 夜）
+
+按三份审计（CLI 契约 / 语义 / 数字）逐条修完并复验。改动都在 `jq.py`，DB 未变（版本戳仍 204742）。
+
+**CLI 契约**
+- 退出码成阶梯：`0` 有结果 · `1` 未命中 · `2` 用法错 · `3` 索引无法判定。`__main__` 现在接收 `main()` 的返回值（原来全被丢弃，空库 19 个 verb 全返 0）。空库实测 19/19 = 3。
+- `build`：树里有、build 表没有 ⇒ 3 并说明原因（`ppplib`："indexed by extract_index, missing from the build table"）；树里也没有 ⇒ 1。README 补上 `3` 的含义。
+- `search` 原来对 753 个源文件完全无用（只查 FTS 的 markdown/标题）⇒ 重写为"FTS + 逐源文件行扫描"，带 `C`/`D`（是否本 MODEL 编译）标注、上限 40 行、0.3 s 内返回。`search regrid_from_rz` 现能给出 `jorek2_main.f90:514` / `phys_module.f90:78` / `preset_parameters.f90:63`。FTS 语法错退 2。
+- 每个 verb 认 `--help`（用函数 docstring，不需要建表）。
+
+**语义（会让人读错数的地方）**
+- `param`：`kind=`/`len=` 组不再被当成数组界 ⇒ `param int_all` 不再假报 145 个 "ARRAY BOUND"。
+- `use`：dummy 行从代码行统计里剔除，分档写明"剩余行 = 值行/调用行…（合计 N）" ⇒ `use n_ext` 93→21，`use n_leg_out` 5→2。
+- `effective`：读站点带 `when:` 门控；站点若属于另一个 program 明确提示（同一源码树里的独立可执行）；新增 `OTHER-BINARY ONLY` 判词——`angle_hor` → "只在 jorek2_fast_camera 里被读，JOREK 二进制从不读它"。
+- `call`：优先显示本 MODEL 编译的定义，其余标 `[NOT compiled]`；泛型名字改走 GENERIC 分支（列成员 + 声明行），不再把 `util/data_extractor` 里的同名副本当主体；无匹配恢复"no symbol + find 建议"（这里一度被我改丢，回归抓到）。
+- `who`：解析边按调用方文件是否编译拆分，不可达边单列一行；`who n_ext` 这类"不是子程序"的名字给指路（namelist 变量 → `use`，parameter → `param`）。
+- `dead` 可带文件过滤；`changed` 标 `[NOT in this build]` 并给"93 编译 / 18 未编译"汇总；`nml` 对 parameter 常量指路 `param`；`_suggest` 不再把查询本身当建议。
+
+**README 数字（22 条，全部由新探针复核后替换）**
+- 行数 vs 不同名：448 modules（326 名）/ 371 interfaces（287）/ 96 programs（90）；`sources ×21`→`×17`。
+- 扇入段：标题改成"written call sites from `name_calls`"；`my_fft` 117→125、`cub1D` 232→233、`find_RZ` 111→114、`interp` 304→344；`interp_RZ` 的"0 resolved"改成"408 resolved 到接口行、0 到成员体"。
+- 未解析 1,101/18,212(6.0%) → 1,179/20,365(5.8%)；`type_bound` 388→488；`reach_depth NULL` 104→54；空 doc 补当前值 1,538/3,197 procedure 行。
+- 回归口径 33→41、39/39→41/41（4 处）；脚本 28→30；探针 214→294；`build/sweep_probes.py` 其实从未写过（改成"用 jq.py 自己算"）；`grid_xpoint_wall` 2031→2030、`grid_xpoint` 1577→1576。
+
+**复验**
+```
+41/41 cases (19/19 verbs) / 12 miss 退 1 / 19 bare 退对
+README numeric block in sync
+README prose numbers in sync
+README ranked lists in sync
+```
+`who n_ext` 现在给 `models/model600/initialise_parameters.f90:31`（优先编译件）。
+
+`find` 也按同一原则修了：本 MODEL 编译的定义排在第一（`find interp_RZ` 不再先给 data_extractor 里的死副本）；重复定义的提示改成按路径分类——"defined in 21 files: 21 under models/（只有编译的那份能跑）, 0 elsewhere; compiled copies: 1"，而不是一律叫"model copies"；"resolve the model FIRST"的建议也只在副本真的在 `models/` 下时才出。
+
+Final: `POSTCHECK OK` / `41/41` / `README prose in sync` / `all verbs OK`。
+
+仍开（§10.7）：泛型成员调用归属、跨模块同名融合、链式分量接收者、`dead` 的"注释相邻"判据、`find` 的 "model copy" 标签、`call` 不提示目标本身是死副本。这六项都要改 `extract_index.py` 的模型，不是改措辞。
+
+### 10.8 版本戳（判断你有没有拿到这一份）
+```
+index: v4-20261210-204742  b26758c1  built 2026-12-10 20:47:42  files=753 call_sites=20365
+POSTCHECK OK / STAMP OK / 41-41 cases / README prose numbers agree with the DB
+```

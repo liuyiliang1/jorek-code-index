@@ -1,0 +1,24 @@
+# Regenerable / bulky — rebuilt from source/ + build/, never edited by hand.
+db/
+jsonl/
+source/
+tmp/
+logs/
+__pycache__/
+*.pyc
+
+# Archived probe batches and reports kept on disk for evidence, not needed to
+# run the tool.
+build/old_probes_*/
+build/_archive_tmp_*/
+build/_audit_r13/
+build/__pycache__/
+
+# Backups made while editing (kept on disk so a failed edit can be reverted).
+*.bak*
+*.rfixbak*
+tmp_*.txt
+
+# Rebuild logs
+_rebuild_*.log
+*.log

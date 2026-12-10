@@ -1,0 +1,647 @@
+﻿index: v4-20261210-034505  d6e0cef3  built 2026-12-10 03:45:05  files=753 call_sites=20365
+400 site(s) for 'xcase'  (5 assign, 395 read)   [1 of the assigns are the DEFAULT, in preset_parameters]
+  (1 interface declaration(s) excluded -- particles/benchmarks/projection/projection_helpers.f90:21 is a dummy, not a use)
+  in (file scope)
+      particles/benchmarks/projection/projection_helpers.f90:14   subroutine grid_flux_surface(xpoint,xcase,node_list,element_list,surface_list,n_flux,n_tht,xr1,sig1,
+  in E_par_time
+      particles/examples/E_diagnostic.f90:218   call find_xpoint(0, sim%fields%node_list, sim%fields%element_list, psi_xpoint, R_xpoint, Z_xpoint, i
+  in Integrals_3D
+      diagnostics/integrals_3D.f90:261   call density(xpoint, xcase, y_g(ms,mt), ES%Z_xpoint, eq_g(1,1,ms,mt),ES%psi_axis,ES%psi_bnd,eq_zne(m
+      diagnostics/integrals_3D.f90:265   call temperature_e(xpoint, xcase, y_g(ms,mt), ES%Z_xpoint, eq_g(1,1,ms,mt),ES%psi_axis,ES%psi_bnd,eq
+      diagnostics/integrals_3D.f90:268   call temperature(xpoint, xcase, y_g(ms,mt), ES%Z_xpoint, eq_g(1,1,ms,mt),ES%psi_axis,ES%psi_bnd,eq_z
+      diagnostics/integrals_3D.f90:353   call sources(xpoint, xcase, y_g(ms,mt), ES%Z_xpoint, ps0, ES%psi_axis, psi_limit, &
+      diagnostics/integrals_3D.f90:357   call sources(xpoint, xcase, y_g(ms,mt), ES%Z_xpoint, ps0, ES%psi_axis, psi_limit, &
+      diagnostics/integrals_3D.f90:411   if (in_plasma(node_list,element_list,x_g(ms,mt),y_g(ms,mt),ps0,xpoint,xcase,ES%R_xpoint,ES%Z_xpoint,
+  in JOREK2
+      jorek2_main.f90:461   if ( (xcase .ge. UPPER_XPOINT) .or. (RZ_grid_inside_wall) ) then
+        when: xpoint
+        couples with: xpoint
+        inside if @459: regrid
+      jorek2_main.f90:469   SIG_open,SIG_closed,SIG_private,SIG_theta,SIG_leg_0,SIG_leg_1,dPSI_open,dPSI_private, xcase)
+        when: NOT ((xcase .ge. UPPER_XPOINT) .or. (RZ_grid_inside_wall))
+        couples with: rz_grid_inside_wall
+        inside if @459: regrid
+        inside if @460: xpoint
+      jorek2_main.f90:472   call grid_flux_surface(xpoint,xcase, node_list, element_list, surface_list, n_flux, n_tht, xr1,  &
+        when: NOT (xpoint)
+        couples with: xpoint
+        inside if @459: regrid
+      jorek2_main.f90:549   call read_eqdsk_equil(my_id,node_list, element_list, bnd_node_list, bnd_elm_list, xpoint, xcase)
+        when: equil
+        couples with: equil
+      jorek2_main.f90:550   call equilibrium(my_id,node_list,element_list,bnd_node_list,bnd_elm_list,xpoint,xcase, .true.)
+        when: equil
+        couples with: equil
+      jorek2_main.f90:552   if(my_id ==0 ) call export_nemec(node_list, element_list, xpoint, xcase)
+        when: export_for_nemec
+        couples with: export_for_nemec
+        inside if @548: equil
+      jorek2_main.f90:554   if (my_id == 0) call update_equil_state(my_id,node_list, element_list, bnd_elm_list, xpoint, xcase)
+        when: equil
+        couples with: equil
+      jorek2_main.f90:583   call equilibrium(my_id, node_list, element_list, bnd_node_list, bnd_elm_list, xpoint,xcase, .false.)
+        when: n_flux > 1
+        couples with: n_flux
+      jorek2_main.f90:595   call update_equil_state(my_id,node_list, element_list, bnd_elm_list, xpoint, xcase)
+        when: my_id == 0
+      jorek2_main.f90:598   call initial_conditions(my_id,node_list,element_list,bnd_node_list, bnd_elm_list, xpoint,xcase)
+        when: my_id == 0
+      jorek2_main.f90:739   call update_equil_state(my_id,node_list, element_list, bnd_elm_list, xpoint, xcase)
+      jorek2_main.f90:863   call update_equil_state(my_id,mhd_sim%node_list, mhd_sim%element_list, bnd_elm_list, xpoint, xcase)
+      jorek2_main.f90:1284   call density(    xpoint,xcase, Zp, ES%Z_xpoint, psi,ES%psi_axis,ES%psi_bnd,	       &
+        when: ifail .eq. 0
+      jorek2_main.f90:1287   call temperature_i(xpoint,xcase, Zp, ES%Z_xpoint, psi,ES%psi_axis,ES%psi_bnd, &
+        when: with_TiTe
+        inside if @1280: ifail .eq. 0
+    ... 4 more
+  in LCFS_shape_parameters
+      models/equil_info.f90:1191   call find_flux_surfaces(99, xpoint, xcase, node_list, element_list, surface_list)
+  in RHS_terms_vtk
+      diagnostics/postproc/exec_commands.f90:3443   call element_matrix_fft(element,nodes, xpoint, xcase, ES%R_axis, ES%Z_axis, ES%psi_axis, ES%psi_bnd,
+  in bootstrap_current
+      models/mod_bootstrap_functions.f90:203   if (xpoint .and.  (xcase .ne. UPPER_XPOINT) ) then
+      models/mod_bootstrap_functions.f90:209   if (xpoint .and.  (xcase .ne. LOWER_XPOINT) ) then
+  in bootstrap_find_minRad
+      models/mod_bootstrap_functions.f90:275   call find_flux_surfaces(my_id, xpoint,xcase,node_list,element_list,flux_list)
+        when: .not. xpoint
+        couples with: xpoint
+      models/mod_bootstrap_functions.f90:280   call find_flux_surfaces(my_id,xpoint,xcase,node_list,element_list,flux_list)
+        when: i_find .eq. 0
+        inside if @271: .not. xpoint
+      models/mod_bootstrap_functions.f90:356   call find_flux_surfaces(my_id,xpoint,xcase,node_list,element_list,flux_list)
+        when: .not. found
+  in bootstrap_get_averaged_j_spline
+      models/mod_bootstrap_functions.f90:432   if (xcase .eq. DOUBLE_NULL) then
+      models/mod_bootstrap_functions.f90:471   if(xcase .eq. LOWER_XPOINT) psi_bnd = psi_xpoint(1)
+      models/mod_bootstrap_functions.f90:472   if(xcase .eq. UPPER_XPOINT) psi_bnd = psi_xpoint(2)
+      models/mod_bootstrap_functions.f90:473   if(xcase .eq. DOUBLE_NULL ) then
+      models/mod_bootstrap_functions.f90:499   if(xcase .eq. DOUBLE_NULL) sep_list%n_psi =6
+        when: xpoint .and. (n_flux .gt. 1)
+        couples with: n_flux,xpoint
+      models/mod_bootstrap_functions.f90:503   call define_flux_values(node_list, element_list, flux_list, sep_list, xcase, psi_xpoint_tmp, n_grids
+        when: xpoint .and. (n_flux .gt. 1)
+        couples with: n_flux,xpoint
+      models/mod_bootstrap_functions.f90:514   call find_flux_surfaces(my_id,xpoint,xcase,node_list,element_list,flux_list)
+      models/mod_bootstrap_functions.f90:519   call find_flux_surfaces(my_id,xpoint,xcase,node_list,element_list,sep_list)
+      models/mod_bootstrap_functions.f90:542   if ( xpoint .and. ((psi-psi_axis)/(psi_xpoint_tmp(1)-psi_axis) < 1.d0) .and. (Z < z_xpoint(1)) .and.
+      models/mod_bootstrap_functions.f90:543   if ( xpoint .and. ((psi-psi_axis)/(psi_xpoint_tmp(2)-psi_axis) < 1.d0) .and. (Z > z_xpoint(2)) .and.
+  in bootstrap_get_q_and_ft_splines
+      models/mod_bootstrap_functions.f90:651   if (xcase .eq. DOUBLE_NULL) then
+      models/mod_bootstrap_functions.f90:690   if(xcase .eq. LOWER_XPOINT) psi_bnd = psi_xpoint(1)
+      models/mod_bootstrap_functions.f90:691   if(xcase .eq. UPPER_XPOINT) psi_bnd = psi_xpoint(2)
+      models/mod_bootstrap_functions.f90:692   if(xcase .eq. DOUBLE_NULL ) then
+      models/mod_bootstrap_functions.f90:718   if(xcase .eq. DOUBLE_NULL) sep_list%n_psi =6
+        when: xpoint .and. (n_flux .gt. 1)
+        couples with: n_flux,xpoint
+      models/mod_bootstrap_functions.f90:722   call define_flux_values(node_list, element_list, flux_list, sep_list, xcase, psi_xpoint_tmp, n_grids
+        when: xpoint .and. (n_flux .gt. 1)
+        couples with: n_flux,xpoint
+      models/mod_bootstrap_functions.f90:733   call find_flux_surfaces(my_id,xpoint,xcase,node_list,element_list,flux_list)
+      models/mod_bootstrap_functions.f90:738   call find_flux_surfaces(my_id,xpoint,xcase,node_list,element_list,sep_list)
+      models/mod_bootstrap_functions.f90:767   if ( xpoint .and. ((psi-psi_axis)/(psi_xpoint_tmp(1)-psi_axis) < 1.d0) .and. (Z < z_xpoint(1)) .and.
+      models/mod_bootstrap_functions.f90:768   if ( xpoint .and. ((psi-psi_axis)/(psi_xpoint_tmp(2)-psi_axis) < 1.d0) .and. (Z > z_xpoint(2)) .and.
+      models/mod_bootstrap_functions.f90:812   if ( xpoint .and. ((psi-psi_axis)/(psi_xpoint_tmp(1)-psi_axis) < 1.d0) .and. (Z < z_xpoint(1)) .and.
+      models/mod_bootstrap_functions.f90:813   if ( xpoint .and. ((psi-psi_axis)/(psi_xpoint_tmp(2)-psi_axis) < 1.d0) .and. (Z > z_xpoint(2)) .and.
+      models/mod_bootstrap_functions.f90:844   if ( xpoint .and. ((psi-psi_axis)/(psi_xpoint_tmp(1)-psi_axis) < 1.d0) .and. (Z < z_xpoint(1)) .and.
+      models/mod_bootstrap_functions.f90:845   if ( xpoint .and. ((psi-psi_axis)/(psi_xpoint_tmp(2)-psi_axis) < 1.d0) .and. (Z > z_xpoint(2)) .and.
+    ... 2 more
+  in broadcast_equil_state
+      models/equil_info.f90:1068   call MPI_BCAST(ES%xcase,          1,MPI_INTEGER,0,MPI_COMM_WORLD,ierr)
+  in broadcast_phys
+      communication/broadcast_phys.f90:696   call MPI_PACK(xcase,                  1,MPI_INTEGER,buffer,bufsize,position,MPI_COMM_WORLD,ierr)
+    = communication/broadcast_phys.f90:1735   call MPI_UNPACK(buffer,bufsize,position,xcase,                  1,MPI_INTEGER,MPI_COMM_WORLD,ierr)
+  in calculate_particle_diagnostics
+      particles/diagnostics/mod_particle_diagnostics.f90:425   call find_xpoint(1,fields%node_list,fields%element_list,psi_xpoint,R_xpoint,Z_xpoint,i_elm_xpoint,s_
+        when: xpoint
+        couples with: xpoint
+      particles/diagnostics/mod_particle_diagnostics.f90:438   0.d0, xpoint, xcase, R_xpoint, Z_xpoint, psi_xpoint, psi_limit, &
+      particles/diagnostics/mod_particle_diagnostics.f90:548   psi, xpoint, xcase, R_xpoint, Z_xpoint, psi_xpoint, psi_limit, &
+        when: particles(i)%i_elm .ge. 1
+  in call_elm
+      diagnostics/element_rhs_spatial_probe.f90:769   xp=mhd_sim%es%xpoint; xc=mhd_sim%es%xcase
+  in clean_single_surface
+      grids/grid_utils/reorder_and_clean_flux_surfaces.f90:1131   if ( (xcase .eq. LOWER_XPOINT) .and. (Z .gt. ES%Z_xpoint(1)) ) then
+        when: location .eq. core
+      grids/grid_utils/reorder_and_clean_flux_surfaces.f90:1137   if ( (xcase .eq. UPPER_XPOINT) .and. (Z .lt. ES%Z_xpoint(2)) ) then
+        when: location .eq. core
+      grids/grid_utils/reorder_and_clean_flux_surfaces.f90:1143   if ( (xcase .eq. DOUBLE_NULL ) .and. (Z .lt. ES%Z_xpoint(2)) .and. (Z .gt. ES%Z_xpoint(1)) ) then
+        when: location .eq. core
+      grids/grid_utils/reorder_and_clean_flux_surfaces.f90:1197   if ( (xcase .ne. UPPER_XPOINT) .and. (Z .lt. ES%Z_xpoint(1)) ) then
+        when: location .eq. private
+      grids/grid_utils/reorder_and_clean_flux_surfaces.f90:1203   if ( (xcase .eq. UPPER_XPOINT) .and. (Z .gt. ES%Z_xpoint(2)) ) then
+        when: location .eq. private
+  in clean_surfaces
+      grids/grid_utils/reorder_and_clean_flux_surfaces.f90:690   if ( xcase .eq. DOUBLE_NULL ) sep_list%n_psi = 2
+      grids/grid_utils/reorder_and_clean_flux_surfaces.f90:695   if ((xcase .eq. DOUBLE_NULL ) .and. (ES%active_xpoint .ne. SYMMETRIC_XPOINT)) sep_list%psi_values(2)
+      grids/grid_utils/reorder_and_clean_flux_surfaces.f90:696   call find_flux_surfaces(0,.true.,xcase,node_list,element_list,sep_list)
+      grids/grid_utils/reorder_and_clean_flux_surfaces.f90:699   if ((xcase .eq. DOUBLE_NULL ) .and. (ES%active_xpoint .eq. SYMMETRIC_XPOINT)) then
+      grids/grid_utils/reorder_and_clean_flux_surfaces.f90:743   if ( (xcase .ne. DOUBLE_NULL) .or. (ES%active_xpoint .ne. SYMMETRIC_XPOINT) ) then
+      grids/grid_utils/reorder_and_clean_flux_surfaces.f90:758   if (xcase .eq. DOUBLE_NULL) call check_point_is_inside_contour(R, Z, n_up_priv_contour, R_up_priv_co
+        when: ES%active_xpoint .eq. LOWER_XPOINT
+        inside if @743: (xcase .ne. DOUBLE_NULL) .or. (ES%active_xpoint .ne. SYMMETRIC_XPOINT)
+      grids/grid_utils/reorder_and_clean_flux_surfaces.f90:761   if (xcase .eq. DOUBLE_NULL) call check_point_is_inside_contour(R, Z, n_private_contour, R_private_co
+        when: ES%active_xpoint .ne. LOWER_XPOINT
+        inside if @743: (xcase .ne. DOUBLE_NULL) .or. (ES%active_xpoint .ne. SYMMETRIC_XPOINT)
+      grids/grid_utils/reorder_and_clean_flux_surfaces.f90:787   if ( (xcase .eq. DOUBLE_NULL) .and. (ES%active_xpoint .ne. SYMMETRIC_XPOINT) ) then
+      grids/grid_utils/reorder_and_clean_flux_surfaces.f90:861   if (xcase .eq. DOUBLE_NULL) then
+      grids/grid_utils/reorder_and_clean_flux_surfaces.f90:901   if (xcase .eq. DOUBLE_NULL) then
+      grids/grid_utils/reorder_and_clean_flux_surfaces.f90:976   if (xcase .eq. DOUBLE_NULL) then
+      grids/grid_utils/reorder_and_clean_flux_surfaces.f90:1025   if (xcase .eq. DOUBLE_NULL) then
+      grids/grid_utils/reorder_and_clean_flux_surfaces.f90:1034   if (xcase .eq. DOUBLE_NULL) then
+      grids/grid_utils/reorder_and_clean_flux_surfaces.f90:1042   if (xcase .eq. DOUBLE_NULL) then
+    ... 1 more
+  in construct_matrix
+      matrix/construct_matrix_mod.f90:399   xcase2          = mhd_sim%es%xcase
+  in construct_variables
+      models/model333/mod_boundary_conditions.f90:525   if (xcase .eq. UPPER_XPOINT) then   [other MODEL copy -- not compiled]
+        when: (.not. grid_to_wall) .or. (n_wall_blocks .eq. 0)
+        couples with: grid_to_wall,n_wall_blocks
+      models/model333/mod_boundary_conditions.f90:527   else if ((xcase .eq. DOUBLE_NULL).and.(Z .gt. Z_axis +0.1) .and. ( R .gt.R_xpoint(2))) then   [other MODEL copy -- not compiled]
+        when: xcase .eq. UPPER_XPOINT
+        inside if @507: (.not. grid_to_wall) .or. (n_wall_blocks .eq. 0)
+      models/model333/mod_boundary_conditions.f90:529   else if ((xcase .eq. DOUBLE_NULL) .and. (Z .gt. Z_axis +0.1) .and. (R .lt. R_xpoint(2))) then   [other MODEL copy -- not compiled]
+        when: (xcase .eq. DOUBLE_NULL).and.(Z .gt. Z_axis +0.1) .and. ( R .gt.R_xpoint(2))
+        inside if @507: (.not. grid_to_wall) .or. (n_wall_blocks .eq. 0)
+  in default_flux_grid
+      particles/tests/mod_projection_helpers_test_tools.f90:306   call equilibrium(my_id,node_list,element_list,bnd_node_list,bnd_elm_list,xpoint,xcase,nice_q)
+      particles/tests/mod_projection_helpers_test_tools.f90:307   if(my_id.eq.0) call update_equil_state(my_id,node_list,element_list,bnd_elm_list,xpoint,xcase)
+      particles/tests/mod_projection_helpers_test_tools.f90:310   call equilibrium(my_id,node_list,element_list,bnd_node_list,bnd_elm_list,xpoint,xcase,nice_q)
+      particles/tests/mod_projection_helpers_test_tools.f90:312   call update_equil_state(my_id,node_list,element_list,bnd_elm_list,xpoint,xcase)
+        when: my_id.eq.0
+      particles/tests/mod_projection_helpers_test_tools.f90:321   call update_equil_state(my_id,node_list,element_list,bnd_elm_list,xpoint,xcase)
+  in define_extension_patch
+      grids/grid_utils/define_extension_patch.f90:99   if ((xcase .gt. 0) .and. (n_flux > 0)) n_start = 4
+      grids/grid_utils/define_extension_patch.f90:100   if ((xcase .eq. DOUBLE_NULL) .and. (n_flux>0)) n_start = 8
+  in define_leg_grid
+      grids/grid_utils/define_leg_grid.f90:3   xcase, n_grids, stpts, sigmas, nwpts, which_leg)
+      grids/grid_utils/define_leg_grid.f90:147   if ( (xcase .ne. DOUBLE_NULL) .or. ( (xcase .eq. DOUBLE_NULL) .and. ( (ES%active_xpoint .eq. LOWER_X
+      grids/grid_utils/define_leg_grid.f90:160   if ( (xcase .eq. DOUBLE_NULL) .and. ( ES%active_xpoint .eq. UPPER_XPOINT ) ) then
+      grids/grid_utils/define_leg_grid.f90:202   if ( (xcase .eq. DOUBLE_NULL) .and. ( ES%active_xpoint .eq. UPPER_XPOINT ) ) then
+      grids/grid_utils/define_leg_grid.f90:243   if ( (xcase .ne. DOUBLE_NULL) .or. ( (xcase .eq. DOUBLE_NULL) .and. ( (ES%active_xpoint .eq. UPPER_X
+      grids/grid_utils/define_leg_grid.f90:832   if (xcase .eq. LOWER_XPOINT) then
+      grids/grid_utils/define_leg_grid.f90:837   if (xcase .eq. UPPER_XPOINT) then
+      grids/grid_utils/define_leg_grid.f90:842   if ( (xcase .eq. DOUBLE_NULL) .and. ( (ES%active_xpoint .eq. LOWER_XPOINT) .or. &
+      grids/grid_utils/define_leg_grid.f90:851   if ( (xcase .eq. DOUBLE_NULL) .and. ( ES%active_xpoint .eq. UPPER_XPOINT ) ) then
+      grids/grid_utils/define_leg_grid.f90:883   if (xcase .eq. DOUBLE_NULL) n_tmp = 8
+  in demo
+      diagnostics/new_diag_demo.f90:97   call update_equil_state(my_id,node_list, element_list, bnd_elm_list, xpoint, xcase)
+  in do_jorek_timestep
+      core/mod_jorek_timestepping.f90:358   call update_equil_state(sim%my_id, sim%fields%node_list, sim%fields%element_list, bnd_elm_list, xpoi
+      core/mod_jorek_timestepping.f90:456   call update_equil_state(sim%my_id,sim%fields%node_list, sim%fields%element_list, bnd_elm_list, xpoin
+        when: sim%my_id == 0
+  in do_save_E
+      particles/examples/E_diagnostic.f90:66   call find_xpoint(0, sim%fields%node_list, sim%fields%element_list, psi_xpoint, R_xpoint, Z_xpoint, i
+      particles/examples/E_diagnostic.f90:98   call current(xpoint,xcase,R,Z,Z_xpoint(1),P(1),psi_axis,psi_xpoint(1),J_0)
+        when: sim%groups(i)%particles(j)%i_elm .gt. 0
+  in element_matrix_GS_perturbation
+      models/element_matrix_GS_perturbation.f90:104   call density(xpoint, xcase, y_g(ms,mt), Z_xpoint, eq2_g(ms,mt),psi_axis,psi_bnd, &
+      models/element_matrix_GS_perturbation.f90:108   call temperature_i(xpoint, xcase, y_g(ms,mt), Z_xpoint, eq2_g(ms,mt),psi_axis,psi_bnd, &
+        when: with_TiTe
+      models/element_matrix_GS_perturbation.f90:110   call temperature_e(xpoint, xcase, y_g(ms,mt), Z_xpoint, eq2_g(ms,mt),psi_axis,psi_bnd, &
+        when: with_TiTe
+      models/element_matrix_GS_perturbation.f90:116   call temperature(xpoint, xcase, y_g(ms,mt), Z_xpoint, eq2_g(ms,mt),psi_axis,psi_bnd, &
+        when: NOT (with_TiTe)
+      models/element_matrix_GS_perturbation.f90:120   call FFprime(xpoint, xcase, y_g(ms,mt), Z_xpoint, eq2_g(ms,mt),psi_axis,psi_bnd, &
+  in element_matrix_projection
+      models/element_matrix_projection.f90:107   call F_profile      (xpoint, xcase, y_g(ms,mt), ES%Z_xpoint, eq_g(ms,mt), ES%psi_axis, ES%psi_bnd, &
+        when: ivar_out .eq. 710
+      models/element_matrix_projection.f90:113   call density        (xpoint, xcase, y_g(ms,mt), ES%Z_xpoint, eq_g(ms,mt), ES%psi_axis, ES%psi_bnd, &
+        when: (ivar_out .eq. var_rho) .or. (ivar_out .eq. var_zj)
+      models/element_matrix_projection.f90:130   call temperature    (xpoint, xcase, y_g(ms,mt), ES%Z_xpoint, eq_g(ms,mt), ES%psi_axis, ES%psi_bnd, &
+        when: (ivar_out .eq. var_T) .or. ( (ivar_out .eq. var_zj) .and. (.not. with_TiTe))
+      models/element_matrix_projection.f90:147   call temperature_i  (xpoint, xcase, y_g(ms,mt), ES%Z_xpoint, eq_g(ms,mt), ES%psi_axis, ES%psi_bnd, &
+        when: (ivar_out .eq. var_Ti) .or. ( (ivar_out .eq. var_zj) .and. with_TiTe)
+      models/element_matrix_projection.f90:152   call temperature_e  (xpoint, xcase, y_g(ms,mt), ES%Z_xpoint, eq_g(ms,mt), ES%psi_axis, ES%psi_bnd, &
+        when: (ivar_out .eq. var_Te) .or. ( (ivar_out .eq. var_zj) .and. with_TiTe)
+      models/element_matrix_projection.f90:157   call FFprime        (xpoint, xcase, y_g(ms,mt), ES%Z_xpoint, eq_g(ms,mt), ES%psi_axis, ES%psi_bnd, &
+        when: ivar_out .eq. var_zj
+      models/element_matrix_projection.f90:162   call velocity       (xpoint, xcase, y_g(ms,mt), ES%Z_xpoint, eq_g(ms,mt), ES%psi_axis, ES%psi_bnd, &
+        when: ivar_out .eq. var_Vpar
+      models/element_matrix_projection.f90:172   call neutral_density(xpoint, xcase, y_g(ms,mt), ES%Z_xpoint, eq_g(ms,mt), ES%psi_axis, ES%psi_bnd, &
+        when: ivar_out .eq. var_rhon
+  in equilibrium
+      models/equilibrium.f90:108   call update_equil_state(my_id,node_list, element_list, bnd_elm_list, xpoint, xcase)
+      models/equilibrium.f90:167   0.d0,1.d0,.true.,xcase,ES%Z_xpoint,.false.,.false.,1)
+      models/equilibrium.f90:168   call update_equil_state(my_id,node_list, element_list, bnd_elm_list, xpoint, xcase)
+      models/equilibrium.f90:249   call update_equil_state(my_id,node_list, element_list, bnd_elm_list, xpoint, xcase)
+      models/equilibrium.f90:589   ES%xcase    = xcase
+      models/equilibrium.f90:622   if (xcase .eq. LOWER_XPOINT) then
+      models/equilibrium.f90:628   if (xcase .eq. UPPER_XPOINT) then
+      models/equilibrium.f90:644   if(xcase .eq. DOUBLE_NULL) sep_list%n_psi =6
+      models/equilibrium.f90:699   ES%xcase    = xcase
+  in eval_edge
+      diagnostics/natural_boundary_probe.f90:473   mhd_sim%es%xpoint,mhd_sim%es%xcase,mhd_sim%es%R_axis,mhd_sim%es%Z_axis, &
+  in eval_expr
+      diagnostics/new_diag/mod_expression.f90:1517   call neo_coef( eq%xpoint, eq%xcase, Z, eq%Z_xpoint, Ps0 ,eq%psi_axis, eq%psi_bnd,    &
+        when: num_neo_file
+        inside if @1515: NEO
+  in export_helena
+      communication/export_helena.f90:57   call find_xpoint(my_id,node_list,element_list,psi_xpoint,R_xpoint,Z_xpoint,i_elm_xpoint,s_xpoint,t_x
+        when: xpoint
+        couples with: xpoint
+      communication/export_helena.f90:63   if(xcase .eq. LOWER_XPOINT) Z_xpoint(2) = +99.d0
+        when: ifail .ne. 1
+        inside if @56: xpoint
+      communication/export_helena.f90:64   if(xcase .eq. UPPER_XPOINT) Z_xpoint(1) = -99.d0
+        when: ifail .ne. 1
+        inside if @56: xpoint
+      communication/export_helena.f90:93   if(xcase .eq. LOWER_XPOINT) Z_xpoint(2) = +99.d0
+        when: xpoint
+        couples with: xpoint
+      communication/export_helena.f90:94   if(xcase .eq. UPPER_XPOINT) Z_xpoint(1) = -99.d0
+        when: xpoint
+        couples with: xpoint
+      communication/export_helena.f90:102   call find_flux_surfaces(my_id,xpoint,xcase,node_list,element_list,surface_list)
+      communication/export_helena.f90:198   call find_flux_surfaces(my_id,xpoint,xcase,node_list,element_list,surface_list)
+      communication/export_helena.f90:249   if (xcase .ne. UPPER_XPOINT) then
+      communication/export_helena.f90:252   if (xcase .ne. LOWER_XPOINT) then
+  in find_and_compute_separatrix
+      particles/postprocessors/utils/generate_input_files_for_SOFT.f90:795   subroutine find_and_compute_separatrix(fields,my_id,xpoint,xcase,n_points,&
+      particles/postprocessors/utils/generate_input_files_for_SOFT.f90:820   call find_flux_surfaces(my_id,xpoint,xcase,fields%node_list,fields%element_list,lcfs_list);
+  in find_q_surface
+      diagnostics/postproc/exec_commands.f90:2506   call find_flux_surfaces(0,xpoint, xcase, node_list, element_list, surface_list)
+      diagnostics/postproc/exec_commands.f90:2542   call find_flux_surfaces(0,xpoint, xcase, node_list, element_list, surface_list)
+      diagnostics/postproc/exec_commands.f90:2576   if ( xpoint .and. ( xcase /= UPPER_XPOINT ) .and. (Z < ES%Z_xpoint(1) ) ) cycle
+      diagnostics/postproc/exec_commands.f90:2577   if ( xpoint .and. ( xcase /= LOWER_XPOINT ) .and. (Z > ES%Z_xpoint(2) ) ) cycle
+  in find_starting_element
+      diagnostics/jorek2_connection_flux_aligned.f90:845   z_beyond_xpoint = (xpoint .and. (((xcase .eq. 1) .and. (Z_upper .lt. Z_xpoint(1)) ) &
+        when: rcoord_upper_lt_rcoord_start
+      diagnostics/jorek2_connection_flux_aligned.f90:846   .or.( (xcase .eq. 2) .and. (Z_upper .gt. Z_xpoint(2)) ) &
+        when: rcoord_upper_lt_rcoord_start
+      diagnostics/jorek2_connection_flux_aligned.f90:847   .or.( (xcase .eq. 3) .and. ((Z_upper .lt. Z_xpoint(1)) .or. (Z_upper .gt. Z_xpoint(2))))))
+        when: rcoord_upper_lt_rcoord_start
+      diagnostics/jorek2_connection_flux_aligned.f90:859   z_beyond_xpoint = (xpoint .and. (((xcase .eq. 1) .and. (Z_upper .lt. Z_xpoint(1)) ) &
+        when: rcoord_upper_lt_rcoord_start
+      diagnostics/jorek2_connection_flux_aligned.f90:860   .or.( (xcase .eq. 2) .and. (Z_upper .gt. Z_xpoint(2)) ) &
+        when: rcoord_upper_lt_rcoord_start
+      diagnostics/jorek2_connection_flux_aligned.f90:861   .or.( (xcase .eq. 3) .and. ((Z_upper .lt. Z_xpoint(1)) .or. (Z_upper .gt. Z_xpoint(2))))))
+        when: rcoord_upper_lt_rcoord_start
+  in find_xpoint
+      models/equil_info.f90:446   subroutine find_xpoint(my_id,node_list,element_list,psi_xpoint,R_xpoint,Z_xpoint,i_elm_xpoint,s_xpoi
+      models/equil_info.f90:552   if (xcase .ne. UPPER_XPOINT) then
+      models/equil_info.f90:561   if (xcase .ne. LOWER_XPOINT) then
+      models/equil_info.f90:574   if(xcase .ne. UPPER_XPOINT) then
+      models/equil_info.f90:622   if(xcase .ne. LOWER_XPOINT) then
+      models/equil_info.f90:672   if(xcase .ne. UPPER_XPOINT) then
+      models/equil_info.f90:704   if(xcase .ne. LOWER_XPOINT) then
+  in finish_grid
+      grids/grid_utils/finish_grid.f90:154   if (xcase .eq. 3) then
+      grids/grid_utils/finish_grid.f90:276   0.d0,1.d0,.true.,xcase,Z_xpoint,.false.,.false.,1)
+      grids/grid_utils/finish_grid.f90:279   0.d0,1.d0,.true.,xcase,Z_xpoint,.false.,.false.,1)
+      grids/grid_utils/finish_grid.f90:294   if (xcase .eq. DOUBLE_NULL) then
+        when: include_xpoint
+      grids/grid_utils/finish_grid.f90:305   if (xcase .ne. DOUBLE_NULL) then
+        when: include_xpoint
+        inside if @303: include_axis
+      grids/grid_utils/finish_grid.f90:361   if (xcase .eq. DOUBLE_NULL) then
+        when: include_xpoint
+      grids/grid_utils/finish_grid.f90:375   if ( (i_node1 .le. 8+n_tht-2) .and. (xcase .eq. DOUBLE_NULL) .and. (include_xpoint) ) cycle
+      grids/grid_utils/finish_grid.f90:376   if ( (i_node1 .le. 4+n_tht-1) .and. (xcase .ne. DOUBLE_NULL) .and. (include_xpoint) ) cycle
+      grids/grid_utils/finish_grid.f90:420   if (xcase .ne. DOUBLE_NULL) then
+        when: include_xpoint
+        inside if @418: include_axis
+      grids/grid_utils/finish_grid.f90:448   if (xcase .ne. DOUBLE_NULL) then
+        when: include_xpoint
+        inside if @446: force_central_node .and. include_axis
+      grids/grid_utils/finish_grid.f90:470   if (xcase .ne. DOUBLE_NULL) then
+        when: include_xpoint
+        inside if @468: treat_axis .and. include_axis
+      grids/grid_utils/finish_grid.f90:517   if (xcase .eq. DOUBLE_NULL) then
+        when: include_xpoint
+      grids/grid_utils/finish_grid.f90:570   if (xpoint) call find_xpoint(my_id,node_list,element_list,psi_xpoint,R_xpoint,Z_xpoint,i_elm_xpoint,
+  in flux_grid
+      core/mod_flux_grid.f90:42   if ( (xcase .ge. UPPER_XPOINT) .or. (grid_to_wall .and. (n_wall_blocks .gt. 0)) .or. RZ_grid_inside_
+        when: xpoint
+        couples with: xpoint
+        inside if @38: my_id == 0
+      core/mod_flux_grid.f90:44   if ( (xcase .eq. UPPER_XPOINT) .and. (n_wall_blocks .eq. 0) ) then
+        when: grid_to_wall
+        couples with: grid_to_wall
+        inside if @38: my_id == 0
+        inside if @40: xpoint
+        inside if @42: (xcase .ge. UPPER_XPOINT) .or. (grid_to_wall .and. (n_wall_blocks .gt. 0)) .or. RZ_grid_inside_wall
+      core/mod_flux_grid.f90:58   SIG_open,SIG_closed,SIG_private,SIG_theta,SIG_leg_0,SIG_leg_1,dPSI_open,dPSI_private, xcase)
+        when: .not. grid_to_wall
+        couples with: grid_to_wall
+        inside if @38: my_id == 0
+        inside if @40: xpoint
+        inside if @42: NOT ((xcase .ge. UPPER_XPOINT) .or. (grid_to_wall .and. (n_wall_blocks .gt. 0)) .or. RZ_grid_inside_wall)
+      core/mod_flux_grid.f90:72   call grid_flux_surface(xpoint,xcase, node_list, element_list, surface_list, n_flux, n_tht,     &
+        when: xpoint
+        couples with: xpoint
+        inside if @38: my_id == 0
+  in fluxsurface
+      diagnostics/postproc/exec_commands.f90:3079   call find_flux_surfaces(0,xpoint, xcase, node_list, element_list, surface_list)
+  in fluxsurfaces
+      diagnostics/postproc/exec_commands.f90:2985   call find_flux_surfaces(0,xpoint, xcase, node_list, element_list, surface_list)
+  in generate_input_files_for_SOFT
+      particles/postprocessors/utils/generate_input_files_for_SOFT.f90:87   call update_equil_state(my_id,sim%fields%node_list,sim%fields%element_list,bnd_elm_list,xpoint,xcase
+      particles/postprocessors/utils/generate_input_files_for_SOFT.f90:102   call find_and_compute_separatrix(sim%fields,my_id,xpoint,xcase,n_points_lcfs,&
+        when: NOT (use_boundary_lcfs)
+      particles/postprocessors/utils/generate_input_files_for_SOFT.f90:122   call define_flux_surfaces(my_id,xcase,xpoint,i_elm_axis,psi_axis,st_axis,sim%fields,flux_surfaces)
+  in get_dperp2
+      models/diffusivities.f90:443   if (xcase .ne. UPPER_XPOINT)  psi_D = psi_D * (0.5d0 - 0.5d0 * tanh((Z_xpoint(1)-Z)/0.1d0))
+        when: D_perp(10) .eq. 1.d0
+        couples with: d_perp
+        inside if @388: NOT (num_d_perp)
+      models/diffusivities.f90:444   if (xcase .ne. LOWER_XPOINT)  psi_D = psi_D * (0.5d0 - 0.5d0 * tanh((Z-Z_xpoint(2))/0.1d0))
+        when: D_perp(10) .eq. 1.d0
+        couples with: d_perp
+        inside if @388: NOT (num_d_perp)
+  in get_psi_n
+      models/equil_info.f90:1009   if ( ES%xcase .ne. UPPER_XPOINT ) then
+      models/equil_info.f90:1015   if ( ES%xcase .ne. LOWER_XPOINT ) then
+  in get_separatrix_contours
+      grids/grid_utils/reorder_and_clean_flux_surfaces.f90:2063   if ( (xcase .eq. DOUBLE_NULL) .and. (ES%active_xpoint .eq. UPPER_XPOINT) ) then
+      grids/grid_utils/reorder_and_clean_flux_surfaces.f90:2067   if (xcase .eq. UPPER_XPOINT) main_xpoint   = 2
+      grids/grid_utils/reorder_and_clean_flux_surfaces.f90:2168   if (xcase .eq. DOUBLE_NULL) then
+      grids/grid_utils/reorder_and_clean_flux_surfaces.f90:2434   if (xcase .eq. DOUBLE_NULL) then
+      grids/grid_utils/reorder_and_clean_flux_surfaces.f90:2608   if (xcase .eq. DOUBLE_NULL) then
+  in get_target_flux_surfaces
+      grids/grid_utils/find_wall_crossings_with_flux_surface.f90:105   if (xcase .ne. UPPER_XPOINT) theta_x(1) = atan2(Z_xpoint(1)-Z_axis,R_xpoint(1)-R_axis) + 0.5d0*PI
+      grids/grid_utils/find_wall_crossings_with_flux_surface.f90:106   if (xcase .ne. LOWER_XPOINT) theta_x(2) = atan2(Z_xpoint(2)-Z_axis,R_xpoint(2)-R_axis) + 1.5d0*PI
+      grids/grid_utils/find_wall_crossings_with_flux_surface.f90:116   if (xcase .ne. UPPER_XPOINT) Z_line(1) = Z_xpoint(1) + (R_int_tmp(i) - R_xpoint(1)) * tan(theta_x(1)
+      grids/grid_utils/find_wall_crossings_with_flux_surface.f90:117   if (xcase .ne. LOWER_XPOINT) Z_line(2) = Z_xpoint(2) + (R_int_tmp(i) - R_xpoint(2)) * tan(theta_x(2)
+      grids/grid_utils/find_wall_crossings_with_flux_surface.f90:119   if (     ((xcase .ne. UPPER_XPOINT) .and. (Z_int_tmp(i) .lt. Z_line(1)))       &
+      grids/grid_utils/find_wall_crossings_with_flux_surface.f90:120   .or. ((xcase .ne. LOWER_XPOINT) .and. (Z_int_tmp(i) .gt. Z_line(2)))        ) save_int = .true.
+      grids/grid_utils/find_wall_crossings_with_flux_surface.f90:122   if (     ((xcase .ne. UPPER_XPOINT) .and. (R_int_tmp(i) .gt. stpts%RLimit_LowerOuterLeg)            
+      grids/grid_utils/find_wall_crossings_with_flux_surface.f90:124   .or. ((xcase .ne. LOWER_XPOINT) .and. (R_int_tmp(i) .gt. stpts%RLimit_UpperOuterLeg)               &
+      grids/grid_utils/find_wall_crossings_with_flux_surface.f90:128   if (     ((xcase .ne. UPPER_XPOINT) .and. (R_int_tmp(i) .gt. stpts%RLimit_LowerMastWallBox)         
+        when: tokamak_device(1:4) .eq. 'MAST'
+        couples with: tokamak_device
+      grids/grid_utils/find_wall_crossings_with_flux_surface.f90:130   .or. ((xcase .ne. LOWER_XPOINT) .and. (R_int_tmp(i) .gt. stpts%RLimit_UpperMastWallBox)          &
+        when: tokamak_device(1:4) .eq. 'MAST'
+        couples with: tokamak_device
+  in get_zk_eperp2
+      models/diffusivities.f90:725   if (xcase .ne. UPPER_XPOINT)  psi_D = psi_D * (0.5d0 - 0.5d0 * tanh((Z_xpoint(1)-Z)/0.1d0))
+        when: ZK_e_perp(10) .eq. 1.d0
+        couples with: zk_e_perp
+        inside if @671: NOT (num_zk_e_perp)
+      models/diffusivities.f90:726   if (xcase .ne. LOWER_XPOINT)  psi_D = psi_D * (0.5d0 - 0.5d0 * tanh((Z-Z_xpoint(2))/0.1d0))
+        when: ZK_e_perp(10) .eq. 1.d0
+        couples with: zk_e_perp
+        inside if @671: NOT (num_zk_e_perp)
+      models/diffusivities.f90:741   call density(xpoint, xcase, Z, Z_xpoint, psi_D,psi_axis,psi_bnd, &
+        when: ZK_e_perp(10) .eq. 1.d0
+        couples with: zk_e_perp
+        inside if @671: NOT (num_zk_e_perp)
+  in get_zk_iperp2
+      models/diffusivities.f90:629   if (xcase .ne. UPPER_XPOINT)  psi_D = psi_D * (0.5d0 - 0.5d0 * tanh((Z_xpoint(1)-Z)/0.1d0))
+        when: ZK_i_perp(10) .eq. 1.d0
+        couples with: zk_i_perp
+        inside if @575: NOT (num_zk_i_perp)
+      models/diffusivities.f90:630   if (xcase .ne. LOWER_XPOINT)  psi_D = psi_D * (0.5d0 - 0.5d0 * tanh((Z-Z_xpoint(2))/0.1d0))
+        when: ZK_i_perp(10) .eq. 1.d0
+        couples with: zk_i_perp
+        inside if @575: NOT (num_zk_i_perp)
+      models/diffusivities.f90:645   call density(xpoint, xcase, Z, Z_xpoint, psi_D,psi_axis,psi_bnd, &
+        when: ZK_i_perp(10) .eq. 1.d0
+        couples with: zk_i_perp
+        inside if @575: NOT (num_zk_i_perp)
+  in get_zkperp2
+      models/diffusivities.f90:533   if (xcase .ne. UPPER_XPOINT)  psi_D = psi_D * (0.5d0 - 0.5d0 * tanh((Z_xpoint(1)-Z)/0.1d0))
+        when: ZK_perp(10) .eq. 1.d0
+        couples with: zk_perp
+        inside if @479: NOT (num_zk_perp)
+      models/diffusivities.f90:534   if (xcase .ne. LOWER_XPOINT)  psi_D = psi_D * (0.5d0 - 0.5d0 * tanh((Z-Z_xpoint(2))/0.1d0))
+        when: ZK_perp(10) .eq. 1.d0
+        couples with: zk_perp
+        inside if @479: NOT (num_zk_perp)
+      models/diffusivities.f90:549   call density(xpoint, xcase, Z, Z_xpoint, psi_D,psi_axis,psi_bnd, &
+        when: ZK_perp(10) .eq. 1.d0
+        couples with: zk_perp
+        inside if @479: NOT (num_zk_perp)
+  in grid_double_xpoint
+      grids/grid_double_xpoint.f90:62   if (xcase .eq. LOWER_XPOINT) then
+      grids/grid_double_xpoint.f90:68   if (xcase .eq. UPPER_XPOINT) then
+      grids/grid_double_xpoint.f90:74   if ( (xcase .eq. DOUBLE_NULL) .and. (mod(n_tht,2) .ne. 0) )  n_tht = n_tht + 1
+      grids/grid_double_xpoint.f90:75   if ( (xcase .ne. DOUBLE_NULL) .and. (mod(n_tht,2) .eq. 0) )  n_tht = n_tht + 1
+      grids/grid_double_xpoint.f90:108   if(xcase .eq. LOWER_XPOINT) psi_bnd = psi_xpoint(1)
+      grids/grid_double_xpoint.f90:109   if(xcase .eq. UPPER_XPOINT) psi_bnd = psi_xpoint(2)
+      grids/grid_double_xpoint.f90:110   if(xcase .eq. DOUBLE_NULL ) then
+      grids/grid_double_xpoint.f90:142   if(xcase .eq. DOUBLE_NULL) sep_list%n_psi =6
+      grids/grid_double_xpoint.f90:147   call define_flux_values(node_list, element_list, flux_list, sep_list, xcase, psi_xpoint, n_grids, si
+      grids/grid_double_xpoint.f90:149   call plot_flux_surfaces(node_list,element_list,flux_list,.true.,1,.true.,xcase)
+      grids/grid_double_xpoint.f90:150   call plot_flux_surfaces(node_list,element_list,sep_list,.false.,1,.true.,xcase)
+      grids/grid_double_xpoint.f90:163   call find_strategic_points(node_list, element_list, flux_list, xcase, force_horizontal_Xline, n_grid
+      grids/grid_double_xpoint.f90:171   call define_new_grid_points(node_list, element_list, flux_list, xcase, n_grids, stpts, sigmas, nwpts
+      grids/grid_double_xpoint.f90:181   xcase, n_grids, stpts, nwpts)
+  in grid_double_xpoint_inside_wall
+      grids/grid_double_xpoint_inside_wall.f90:91   if (xcase .eq. LOWER_XPOINT) then
+      grids/grid_double_xpoint_inside_wall.f90:97   if (xcase .eq. UPPER_XPOINT) then
+      grids/grid_double_xpoint_inside_wall.f90:103   if ( (xcase .eq. DOUBLE_NULL) .and. (mod(n_tht,2) .ne. 0) )  n_tht = n_tht + 1
+      grids/grid_double_xpoint_inside_wall.f90:104   if ( (xcase .ne. DOUBLE_NULL) .and. (mod(n_tht,2) .eq. 0) )  n_tht = n_tht + 1
+      grids/grid_double_xpoint_inside_wall.f90:107   if (xcase .eq. DOUBLE_NULL) then
+      grids/grid_double_xpoint_inside_wall.f90:152   if(xcase .eq. LOWER_XPOINT) psi_bnd = psi_xpoint(1)
+      grids/grid_double_xpoint_inside_wall.f90:153   if(xcase .eq. UPPER_XPOINT) psi_bnd = psi_xpoint(2)
+      grids/grid_double_xpoint_inside_wall.f90:154   if(xcase .eq. DOUBLE_NULL ) then
+      grids/grid_double_xpoint_inside_wall.f90:185   if(xcase .eq. DOUBLE_NULL) sep_list%n_psi =6
+      grids/grid_double_xpoint_inside_wall.f90:190   call define_flux_values(node_list, element_list, flux_list, sep_list, xcase, psi_xpoint, n_grids, si
+      grids/grid_double_xpoint_inside_wall.f90:192   call plot_flux_surfaces(node_list,element_list,flux_list,.true.,1,.true.,xcase)
+      grids/grid_double_xpoint_inside_wall.f90:193   call plot_flux_surfaces(node_list,element_list,sep_list,.false.,1,.true.,xcase)
+      grids/grid_double_xpoint_inside_wall.f90:206   call find_strategic_points_advanced(node_list, element_list, flux_list, xcase, force_horizontal_Xlin
+      grids/grid_double_xpoint_inside_wall.f90:245   xcase, n_grids, stpts, sigmas, nwpts, node_list_new,  element_list_new)
+    ... 11 more
+  in import_restart
+      communication/mod_import_restart.f90:68   call update_equil_state(0,node_list, element_list, bnd_elm_list, xpoint, xcase)
+  in init_live_data_model
+      models/model600/init_live_data_model.f90:42   call density      (xpoint,xcase,0.d0,(/-99.d0,+99.d0/),psin,0.d0,1.d0,dens,dn_dpsi,d,d1,d2,d3,d4,d5,
+      models/model600/init_live_data_model.f90:44   call temperature_e(xpoint,xcase,0.d0,(/-99.d0,+99.d0/),psin,0.d0,1.d0,Te,dTe_dpsi,d,d1,d2,d3,d4,d5,d
+        when: with_TiTe
+      models/model600/init_live_data_model.f90:45   call temperature_i(xpoint,xcase,0.d0,(/-99.d0,+99.d0/),psin,0.d0,1.d0,Ti,dTi_dpsi,d,d1,d2,d3,d4,d5,d
+        when: with_TiTe
+      models/model600/init_live_data_model.f90:46   call sources      (xpoint,xcase,0.d0,(/-99.d0,+99.d0/),psin,0.d0,1.d0,S_rho,S_Ti,S_Te)
+        when: with_TiTe
+      models/model600/init_live_data_model.f90:50   call temperature(xpoint,xcase,0.d0,(/-99.d0,+99.d0/),psin,0.d0,1.d0,T,dT_dpsi,d,d1,d2,d3,d4,d5,d6)
+        when: NOT (with_TiTe)
+      models/model600/init_live_data_model.f90:51   call sources    (xpoint,xcase,0.d0,(/-99.d0,+99.d0/),psin,0.d0,1.d0,S_rho,S_T)
+        when: NOT (with_TiTe)
+      models/model600/init_live_data_model.f90:54   call FFprime      (xpoint,xcase,0.d0,(/-99.d0,+99.d0/),psin,0.d0,1.d0,FFp,dFFp_dpsi,d,d1,d2,d3)
+      models/model002/init_live_data_model.f90:30   call sources    (xpoint,xcase,0.d0,(/-99.d0,-99.d0/),psin,0.d0,1.d0,S_rho,S_T)   [other MODEL copy -- not compiled]
+      models/model004/init_live_data_model.f90:30   call sources    (xpoint,xcase,0.d0,(/-99.d0,-99.d0/),psin,0.d0,1.d0,S_rho,S_T)   [other MODEL copy -- not compiled]
+      models/model180/init_live_data_model.f90:37   call density    (xpoint,xcase,0.d0,(/-99.d0,-99.d0/),psin,0.d0,1.d0,dens,dn_dpsi,d,d1,d2,d3,d4,d5,d6   [other MODEL copy -- not compiled]
+      models/model180/init_live_data_model.f90:39   call sources    (xpoint,xcase,0.d0,(/-99.d0,-99.d0/),psin,0.d0,1.d0,S_rho,S_T_i,S_T_e)   [other MODEL copy -- not compiled]
+        when: with_TiTe
+      models/model180/init_live_data_model.f90:41   call sources    (xpoint,xcase,0.d0,(/-99.d0,-99.d0/),psin,0.d0,1.d0,S_rho,S_T)   [other MODEL copy -- not compiled]
+        when: NOT (with_TiTe)
+      models/model183/init_live_data_model.f90:37   call density    (xpoint,xcase,0.d0,(/-99.d0,-99.d0/),psin,0.d0,1.d0,dens,dn_dpsi,d,d1,d2,d3,d4,d5,d6   [other MODEL copy -- not compiled]
+      models/model183/init_live_data_model.f90:38   call potential_source   (xpoint,xcase,0.d0,(/-99.d0,-99.d0/),psin,0.d0,1.d0, Phi, d, d1, d2, d3, d4,   [other MODEL copy -- not compiled]
+    ... 50 more
+  in initialise_equilibrium
+      models/model180/initialise_equilibrium.f90:60   call update_equil_state(my_id, node_list, element_list, bnd_elm_list, xpoint, xcase)   [other MODEL copy -- not compiled]
+        when: my_id .eq. 0
+      models/model180/initialise_equilibrium.f90:64   call initial_conditions(my_id,node_list,element_list,bnd_node_list, bnd_elm_list, xpoint,xcase)   [other MODEL copy -- not compiled]
+        when: my_id .eq. 0
+      models/model180/initialise_equilibrium.f90:80   0.0,1.0,xpoint,xcase,(/ -99.0, 99.0 /),freeboundary_equil,refinement,1)   [other MODEL copy -- not compiled]
+        when: my_id .eq. 0
+  in int3d_new
+      diagnostics/mod_integrals3D.f90:701   call density(xpoint, xcase, y_g(mp,ms,mt), Z_xpoint, eq_g(1,var_psi,ms,mt),psi_axis,psi_bnd,eq_zne(m
+      diagnostics/mod_integrals3D.f90:705   call temperature_e(xpoint, xcase, y_g(mp,ms,mt), Z_xpoint, eq_g(1,1,ms,mt),psi_axis,psi_bnd,eq_zTe(m
+      diagnostics/mod_integrals3D.f90:708   call temperature(xpoint, xcase, y_g(mp,ms,mt), Z_xpoint, eq_g(1,1,ms,mt),psi_axis,psi_bnd,eq_zTe(ms,
+      diagnostics/mod_integrals3D.f90:885   call sources(xpoint, xcase, y_g(mp,ms,mt), Z_xpoint, psi_as_coord, psi_axis, psi_bnd, &
+      diagnostics/mod_integrals3D.f90:889   call sources(xpoint, xcase, y_g(mp,ms,mt), Z_xpoint, psi_as_coord, psi_axis, psi_bnd, &
+      diagnostics/mod_integrals3D.f90:896   call current(xpoint, xcase, x_g(mp,ms,mt),y_g(mp,ms,mt), Z_xpoint, psi_as_coord,&
+        when: keep_current_prof
+        couples with: keep_current_prof
+      diagnostics/mod_integrals3D.f90:1861   call current(xpoint, xcase, R, Z, Z_xpoint, ps0, psi_axis, psi_bnd, current_source)
+        when: keep_current_prof
+        couples with: keep_current_prof
+      diagnostics/mod_integrals3D.f90:2579   call find_flux_surfaces(my_id,xpoint, xcase, node_list, element_list, surface_list)
+  in integrals
+      diagnostics/integrals.f90:274   xcase,R_xpoint,Z_xpoint,psi_xpoint,psi_limit,R_axis,Z_axis,psi_axis) ) then
+        when: s_norm(ms, mt) <= 1.0
+      diagnostics/integrals.f90:278   call sources(xpoint, xcase, y_g(ms,mt), Z_xpoint, eq_g(var_psi,ms,mt), psi_axis, &
+        when: s_norm(ms, mt) <= 1.0
+      diagnostics/integrals.f90:282   call sources(xpoint, xcase, y_g(ms,mt), Z_xpoint, eq_g(var_psi,ms,mt), psi_axis, &
+        when: s_norm(ms, mt) <= 1.0
+  in jorek2_connection2
+    = diagnostics/jorek2_connection2.f90:174   xcase = LOWER_XPOINT
+      diagnostics/jorek2_connection2.f90:185   write(*,*) ' xcase,1st x-point:R,Z,psi: ',xcase, ES%R_xpoint(1),ES%Z_xpoint(1),ES%psi_xpoint(1),psi_
+        when: my_id .eq. 0
+    = diagnostics/jorek2_strikes_ordered.f90:253   xcase = LOWER_XPOINT
+      diagnostics/jorek2_strikes_ordered.f90:264   write(*,*) ' xcase,1st x-point:R,Z,psi: ',xcase, ES%R_xpoint(1),ES%Z_xpoint(1),ES%psi_xpoint(1),psi_
+        when: my_id .eq. 0
+  in jorek2_connection_flux_aligned
+      diagnostics/jorek2_connection_flux_aligned.f90:214   if (xcase .eq. LOWER_XPOINT) psi_bnd2 = psi_bnd
+        when: xpoint
+        couples with: xpoint
+      diagnostics/jorek2_connection_flux_aligned.f90:501   if ( ( ( (xcase .eq. 1) .and. (Z_turn(1,1) .gt. ES%Z_xpoint(1)) ) &
+      diagnostics/jorek2_connection_flux_aligned.f90:502   .or.( (xcase .eq. 2) .and. (Z_turn(1,1) .lt. ES%Z_xpoint(2)) ) &
+      diagnostics/jorek2_connection_flux_aligned.f90:503   .or.( (xcase .eq. 3) .and. (Z_turn(1,1) .gt. ES%Z_xpoint(1)) .and. (Z_turn(1,1) .lt. ES%Z_xpoint(2))
+  in jorek2_delta_prime
+      diagnostics/jorek2_delta_prime.f90:110   call find_flux_surfaces(my_id, xpoint, xcase, node_list, element_list, surface_list)
+  in jorek2_fast_camera
+      diagnostics/jorek2_fast_camera.f90:409   if (xcase .eq. UPPER_XPOINT) ES%Z_xpoint(1) = -999.0
+      diagnostics/jorek2_fast_camera.f90:410   if (xcase .eq. LOWER_XPOINT) ES%Z_xpoint(2) = +999.0
+  in jorek2_fieldlines_vtk
+      diagnostics/jorek2_fieldlines_vtk.f90:165   write(*,*) ' xcase,1st x-point:R,Z,psi: ',xcase, ES%R_xpoint(1),ES%Z_xpoint(1),ES%psi_xpoint(1),ES%p
+        when: my_id .eq. 0
+        inside if @162: psi_theta
+  in jorek2_poincare
+      diagnostics/jorek2_connection_stan.f90:167   if (xcase .eq. LOWER_XPOINT) psi_bnd2 = psi_bnd
+        when: xpoint
+        couples with: xpoint
+      diagnostics/jorek2_connection_stan.f90:615   .and. (	( (xcase .eq. LOWER_XPOINT) .and. (Z_turn(1,1) .gt. ES%Z_xpoint(1)) ) &
+      diagnostics/jorek2_connection_stan.f90:616   .or.( (xcase .eq. UPPER_XPOINT) .and. (Z_turn(1,1) .lt. ES%Z_xpoint(2)) ) &
+      diagnostics/jorek2_connection_stan.f90:617   .or.( (xcase .eq. DOUBLE_NULL ) .and. (Z_turn(1,1) .gt. ES%Z_xpoint(1)) .and. (Z_turn(1,1) .lt. ES%Z
+  in jorek2_povray
+      diagnostics/jorek2_povray.f90:47   call update_equil_state(my_id,node_list, element_list, bnd_elm_list, xpoint, xcase)
+  in jorek2_povray_old
+      diagnostics/jorek2_povray_old.f90:81   s_xpoint, t_xpoint, xcase, ifail)
+        when: xpoint
+        couples with: xpoint
+      diagnostics/jorek2_povray_old.f90:82   if ( (xcase == DOUBLE_NULL) ) then
+        when: xpoint
+        couples with: xpoint
+  in jorek2vtk
+      diagnostics/jorek2vtk.f90:701   call neo_coef( xpoint, xcase, Z, ES%Z_xpoint, Ps0 ,ES%psi_axis, ES%psi_bnd, &
+        when: num_neo_file
+        inside if @611: (xjac .gt. 1.d-6) .and. (jorek_model .ge. 100)
+        inside if @659: include_neo
+        inside if @688: (psi_abs .gt. 1.d-6) .and. (ZN0.gt.1.d-6) .and. (abs(Btheta).gt.1.d-6)
+        inside if @696: NEO
+  in jorek2vtk_GaussVortTerms
+      diagnostics/jorek2vtk_GaussVortTerms.f90:554   call sources(xpoint, xcase, y_g(ms,mt), ES%Z_xpoint, eq_g(1,1,ms,mt), ES%psi_axis, ES%psi_bnd  &
+  in kinetic_main
+      particles/kinetic_main.f90:126   call update_equil_state(sim%my_id, sim%fields%node_list, sim%fields%element_list, bnd_elm_list, xpoi
+  in load_step
+      diagnostics/postproc/exec_commands.f90:339   call update_equil_state(0,node_list, element_list, bnd_elm_list, xpoint, xcase)
+  in log_parameters
+      models/mod_log_params.f90:297   write(*,INTG_FMT) 'xcase                 ', xcase
+        when: xpoint
+        couples with: xpoint
+  in neo_coef
+      models/neo_coef.f90:74   if (xcase .eq. UPPER_XPOINT) then
+        when: xpoint2
+  in new_determine_theta_mag
+      diagnostics/new_diag/mod_straight_field_line.f90:102   call find_flux_surfaces(0,eq%xpoint, eq%xcase, node_list, element_list, surface_list)
+  in orbits
+      particles/examples/orbits_3d.f90:89   call update_equil_state(sim%my_id, sim%fields%node_list, sim%fields%element_list, bnd_elm_list, xpoi
+  in particles_in_regions
+      particles/diagnostics/mod_particle_diagnostics.f90:608   call find_xpoint(1,node_list,element_list,psi_xpoint,R_xpoint,Z_xpoint,i_elm_xpoint,s_xpoint,t_xpoin
+        when: xpoint
+        couples with: xpoint
+      particles/diagnostics/mod_particle_diagnostics.f90:620   0.d0, xpoint, xcase, R_xpoint, Z_xpoint, psi_xpoint, psi_limit, &
+      particles/diagnostics/mod_particle_diagnostics.f90:640   psi, xpoint, xcase, R_xpoint, Z_xpoint, psi_xpoint, psi_limit, &
+  in plasma_volume
+      particles/examples/plasma_volume.f90:51   call find_xpoint(0, sim%fields%node_list, sim%fields%element_list, psi_xpoint, R_xpoint, Z_xpoint, i
+  in plot_surface
+      diagnostics/jorek2_povray_old.f90:197   call find_flux_surfaces(0,xpoint,xcase,node_list,element_list,surface_list)
+  in poincare
+      diagnostics/poincare.f90:118   call update_equil_state(sim%my_id, sim%fields%node_list, sim%fields%element_list, bnd_elm_list, xpoi
+  in pol_contour_integrals
+      diagnostics/postproc/exec_commands.f90:2695   call find_flux_surfaces(0, ES%xpoint, ES%xcase, node_list, element_list, surface_list)
+      diagnostics/postproc/exec_commands.f90:2765   call density(ES%xpoint, ES%xcase, ES%Z_axis, ES%Z_xpoint, psi_val, ES%psi_axis, ES%psi_bnd, &
+      diagnostics/postproc/exec_commands.f90:2769   call temperature_i(ES%xpoint, ES%xcase, ES%Z_axis, ES%Z_xpoint, psi_val, ES%psi_axis, ES%psi_bnd, &
+        when: with_TiTe
+      diagnostics/postproc/exec_commands.f90:2772   call temperature_e(ES%xpoint, ES%xcase, ES%Z_axis, ES%Z_xpoint, psi_val, ES%psi_axis, ES%psi_bnd, &
+        when: with_TiTe
+      diagnostics/postproc/exec_commands.f90:2775   call temperature(ES%xpoint, ES%xcase, ES%Z_axis, ES%Z_xpoint, psi_val, ES%psi_axis, ES%psi_bnd, &
+        when: NOT (with_TiTe)
+      diagnostics/postproc/exec_commands.f90:2781   call sources(ES%xpoint, ES%xcase, ES%Z_axis, ES%Z_xpoint, psi_val, ES%psi_axis, ES%psi_bnd, &
+      diagnostics/postproc/exec_commands.f90:2784   call sources(ES%xpoint, ES%xcase, ES%Z_axis, ES%Z_xpoint, psi_val, ES%psi_axis, ES%psi_bnd, &
+  in preset_parameters
+    D models/preset_parameters.f90:20   xcase = LOWER_XPOINT
+  in print_equil_state
+      models/equil_info.f90:777   if ( ES%xcase == LOWER_XPOINT ) then
+      models/equil_info.f90:779   else if ( ES%xcase == UPPER_XPOINT ) then
+      models/equil_info.f90:827   if ( ( ES%xcase == LOWER_XPOINT ) .or. ( ES%xcase == DOUBLE_NULL ) ) then
+      models/equil_info.f90:839   if ( ( ES%xcase == UPPER_XPOINT ) .or. ( ES%xcase == DOUBLE_NULL ) ) then
+  in project_sputter_vars_on_edge
+      particles/mod_particle_wall_interaction.f90:2052   call find_xpoint(1,sim%fields%node_list,sim%fields%element_list,psi_xpoint,R_xpoint,Z_xpoint,i_elm_x
+        when: xpoint
+        couples with: xpoint
+      particles/mod_particle_wall_interaction.f90:2054   if((xcase .eq. 2) .or. ((xcase .eq. 3) .and. (psi_xpoint(2) .lt. psi_xpoint(1)))) then
+        when: xpoint
+        couples with: xpoint
+  in q_at_given_psin
+      diagnostics/postproc/exec_commands.f90:2447   call find_flux_surfaces(0,xpoint, xcase, node_list, element_list, surface_list)
+  in qprofile
+      diagnostics/postproc/exec_commands.f90:2352   call find_flux_surfaces(0,xpoint, xcase, node_list, element_list, surface_list)
+  in re_gc_current_density_initialisation
+      particles/examples/re_gc_current_density_initialisation.f90:108   call update_equil_state(sim%my_id,sim%fields%node_list,sim%fields%element_list,bnd_elm_list,xpoint,x
+  in read_eqdsk_equil
+      models/equilibrium.f90:774   subroutine read_eqdsk_equil(my_id, node_list, element_list, bnd_node_list, bnd_elm_list, xpoint, xca
+  in save_special_points
+      models/equil_info.f90:941   if ( (ES%xcase==LOWER_XPOINT) .or. (ES%xcase==DOUBLE_NULL) ) then
+      models/equil_info.f90:947   if ( (ES%xcase==UPPER_XPOINT) .or. (ES%xcase==DOUBLE_NULL) ) then
+  in separatrix
+      diagnostics/postproc/exec_commands.f90:3814   call find_flux_surfaces(0,xpoint, xcase, node_list, element_list, surface_list)
+  in set_test_equilibrium_parameters
+    = particles/tests/mod_projection_helpers_test_tools.f90:196   xcase                     = 0
+  in setup_solvers
+      core/mod_jorek_timestepping.f90:197   call update_equil_state(sim%my_id, sim%fields%node_list, sim%fields%element_list, bnd_elm_list, xpoi
+  in test_NNC
+      particles/examples/test_neutral_neutral_collision.f90:101   call update_equil_state(sim%my_id, sim%fields%node_list, sim%fields%element_list, bnd_elm_list, xpoi
+  in test_initialisation_gc_phase_space
+      particles/examples/test_initialisation_gc_phase_space.f90:120   call update_equil_state(sim%my_id,sim%fields%node_list,sim%fields%element_list,bnd_elm_list,xpoint,x
+  in test_initialisation_phase_space
+      particles/examples/test_initialisation_phase_space.f90:120   call update_equil_state(sim%my_id,sim%fields%node_list,sim%fields%element_list,bnd_elm_list,xpoint,x
+  in update_boundary_types
+      grids/grid_utils/update_boundary_types.f90:48   if (xcase .eq. DOUBLE_NULL) then
+        when: across_xpoint .gt. 0
+      grids/grid_utils/update_boundary_types.f90:72   if ( (i_node .le. 4) .and. (xcase .ne. DOUBLE_NULL) .and. (across_xpoint .gt. 0) ) cycle
+      grids/grid_utils/update_boundary_types.f90:73   if ( (i_node .le. 8) .and. (xcase .eq. DOUBLE_NULL) .and. (across_xpoint .gt. 0) ) cycle
+  in update_equil_state
+      models/equil_info.f90:116   subroutine update_equil_state(my_id, node_list, element_list, bnd_elm_list, xpoint, xcase)
+      models/equil_info.f90:174   ES%xcase      = xcase
+      models/equil_info.f90:190   ES%xcase        = xcase
+      models/equil_info.f90:195   ES%Z_xpoint, ES%i_elm_xpoint, ES%s_xpoint, ES%t_xpoint, ES%xcase, ES%ifail_xpoint,ES%far_axis_xpoint
+      models/equil_info.f90:307   if (xcase .ne. DOUBLE_NULL) then
+  in v_ExB_hist
+      particles/examples/v_ExB_hist.f90:52   call find_xpoint(0, sim%fields%node_list, sim%fields%element_list, psi_xpoint, R_xpoint, Z_xpoint, i
+  imported but NEVER read in 7 file(s) -- the name is
+  in an `only:` list, yet no live statement in that file touches it:
+     communication/live_data.f90:277   (import only, no consumer)
+     communication/live_data2.f90:34   (import only, no consumer)
+     communication/live_data3.f90:34   (import only, no consumer)
+     communication/live_data4.f90:34   (import only, no consumer)
+     diagnostics/fourier.f90:10   (import only, no consumer)
+     diagnostics/jorek2_four.f90:7   (import only, no consumer)
+     models/model003/init_live_data_model.f90:6   (import only, no consumer)
+  this key is gated together with: xpoint(21), n_flux(5), grid_to_wall(3), equil(3), zk_perp(3), zk_i_perp(3)
+  (out of scope: 381 occurrence(s) were left out of the 400
+   above. 364 of them are DUMMY ARGUMENTS -- the value arrives from the
+   call site, not from the namelist: define_new_grid_points(82), define_final_grid(59), define_central_grid(57))
+   The other 17 are same-named locals in files that never
+   `use` the host module -- e.g. a file that declares its own xcase
