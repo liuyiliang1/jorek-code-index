@@ -99,6 +99,20 @@ layers and each layer has a different verb.
        A final `★ ... WRITE this key as a string literal` block means some file
        EMITS this key into a namelist (`eqdsk2jorek.f90` writes
        `' grid_to_wall = .t.'`) -- a `use` row can never see that.
+3b. jq.py path <key>
+       -> the same question asked as a ROUTE instead of a site list:
+          `set` (where the value is assigned / the preset default), `read`
+          (consumer routines, compiled ones first, each with its gate), `calls`
+          (what those consumers call, kept only when the call context mentions
+          this key -- that is where the knob picks a branch), and `handed to`
+          (subroutines that receive it as a dummy argument).
+       Two limits worth knowing before you trust it: for a grid key such as
+       `grid_to_wall` there is no `set` line inside the reader's own routine --
+       the value is written by `broadcast_phys` and by a preset default, so an
+       empty `calls` section means "this key is read but never gates a call",
+       not "the route is missing"; and the route is STATIC -- it proves the code
+       path exists, never that a run took it.
+
 4. jq.py knife <keyword>
        -> if you want to CHANGE the behaviour, not just find it: ranked
           entry points, best first (fan_in=1 means a single clean caller).
@@ -736,7 +750,7 @@ inspecting the DB itself.
 | 28 | **`find` on a miss exited 0** | `_no_def()` returned `None` on every path, so "absent" and "here it is" looked identical to a script | `find zzzznotathing` printed one line and exited **0** while `nml`/`knife` exited 1. `_no_def()` now returns `True` only for a genuine miss -- the interface-member / external-decl / same-named-FILE branches return `False` because they DID answer -- and `main` does `if res is True: sys.exit(1)`. Measured: exact hit 0, file fallback 0 (`find jorek2_main`), miss 1. `effective` got the same rule for a key that is not in the tree at all |
 | 29 | **`use` read its extra columns by HARD-CODED index, and printed a boolean as a receiver name** | `v_use` built `gcols` conditionally (`gate` / `qual` / `is_field`) but indexed with `row[9]` / `row[10]` literals | Two failures, both silent: (a) with `qual` absent, `i_qual` fell back to column 8 -- which later became `is_field` -- so the `[qual%key]` tag printed **`[1%rates]`**, a bool rendered where a receiver name belongs; (b) when `is_field` did arrive, `row[9]` pointed at the wrong column and the whole "declared by:" block never fired, which looked exactly like the feature had not been built. Indexes are now derived from `has_gate`/`has_qual`/`has_fld` (**`i_isfld = 5 + (3 if gate) + (1 if qual)`**), and every index is `None` when its column is absent |
 | 30 | **two scripts that ALTER `var_uses` were missing from `rebuild.ps1`** | the pipeline header states the rule ("every column-adding step must run after the step that DROPs the table") but the list did not enforce it | `add_field_qual.py` (writes `var_uses.qual`, the receiver) and the new `add_scope_owner.py` (`is_field`/`field_owner`) were absent, so the first rebuild after adding them would have silently dropped both and `use` would stop naming owners with no error anywhere. Both are now wired as sub-steps **`10b/19`** and **`10c/19`** between `10 add_gates` and `11 scope_var_uses` (lettered rather than renumbered so numbers in old logs still point at the same script). `build/_q_pipeline_audit.py` derives the expected step set **from the scripts themselves** (scanning `build/*.py` for `CREATE/DROP/ALTER TABLE var_uses`) instead of a hand-copied list, and asserts each ALTERer runs after the recreator; current answer = 1 recreator, 6 ALTERers, 0 missing |
-| 31 | **`--help` was missing a dispatchable verb, and `knife`'s list was silently truncated** | the verb table was hand-written (it dropped `effective`, the verb that answers "did my change do anything?"), and `v_knife` deduped by callee then hard-capped at 6 with no note | `--help` now prints `(19 verbs dispatchable, 19 listed above)` computed from `VERBS` + the docstring, so the two cannot drift. `knife` added `... N more callee(s) ..., and M extra site(s) ... \`jq.py use <key>\` lists every site`: `rz_grid_inside_wall` has 17 sites, printed 6, and dedupe-by-callee also hid the three `jorek2_main` restart+regrid sites behind their same-named twins |
+| 31 | **`--help` was missing a dispatchable verb, and `knife`'s list was silently truncated** | the verb table was hand-written (it dropped `effective`, the verb that answers "did my change do anything?"), and `v_knife` deduped by callee then hard-capped at 6 with no note | `--help` now prints `(20 verbs dispatchable, 20 listed above)` computed from `VERBS` + the docstring, so the two cannot drift. `knife` added `... N more callee(s) ..., and M extra site(s) ... \`jq.py use <key>\` lists every site`: `rz_grid_inside_wall` has 17 sites, printed 6, and dedupe-by-callee also hid the three `jorek2_main` restart+regrid sites behind their same-named twins |
 | 32 | **the version stamp's md5 could never match the file** | `stamp_index.py` hashed `jorek.db`, **then** INSERTed `build_meta` into that same file, then closed it. A second defect hid behind the first: `index_md5` was computed *after* the INSERT loop, so it was never written at all — `jq.py` printed "⚠ INDEX IS NOT STAMPED" no matter how fresh the build was | measured: stamped `eda6c5d6a14f...`, actual `26408b73f0d8...`. A database cannot hold the md5 of the file containing it (self-reference), so the fix is a **content hash excluding `build_meta`** (`index_content_md5`, rows in fixed column order) plus `build/verify_stamp.py` to recompute it. `index_md5` is **removed** (a stale value is worse than none); the file hash now goes to the sidecar `db/jorek.db.md5`. Also cost one rebuild: `content_hash()` was first called after `db.close()` → `sqlite3.ProgrammingError: Cannot operate on a closed database` at step 17/19 |
 | 33 | **component regex dropped ~90% of array declarations, so `declared by` was untrustworthy** | `COMP_RE`'s decl part was `[^:]*?`, which cannot match `dimension(:)` or `dimension(:,:)`, and it captured only the FIRST name | table had 1198 rows vs a true ~1536; `comp puff_ctrl` said "no component" though `particles/mod_particle_puffing.f90:36` declares it; `real*8 :: val_R, val_Z` (same file `:44`) lost `val_Z`. Since `declared by:` reads `components`, a second owner was invisible -- which is exactly the claim bug 34 is about. Now `DECL_RE` allows colons up to `::`, names split paren-aware, inline `!<` stripped before splitting (skipping that dropped 376 rows on the first attempt), and the dry-run asserts **LOST = 0** against the old table |
 | 34 | **`field_owner` was one constant per name, so the "same name in several types" warning was dead code** | `add_scope_owner.py` wrote a joined owner string into every row of that name, and `v_use` tested `len(fieldowners) == 1` | measured: **0 of 844** field names had more than one owner string, so the warning never printed. `use q` (declared by 7 types) presented a flattened list as if there were one owner. `v_use` now queries `components` for the hosts and prints each `type name file:line` plus an explicit "SAME NAME IN N TYPES" line |
@@ -776,12 +790,12 @@ exist, `locals_vars` must be populated, and `plots/ppplib.f` must contribute **z
 `python jq.py find <name>` also no longer answers a bare "no definition": it
 distinguishes a missing name from an `interface` member and from an anonymous
 `interface` block's external `bind(C)` body (see §6.1c).
-`build/regress_all.py` runs **41 verb×argument cases** covering **all 19 verbs**
+`build/regress_all.py` runs **42 verb×argument cases** covering **all 20 verbs**
 (12-10 added the four that had zero coverage: `builddirs`, `call`, `comp`,
 `search`). It fails on a traceback, empty output, or a `None`-shaped first line,
 then runs `sync_readme_numbers.py --check` — the 12-10 fixes were each a "fixed A,
 broke B" patch, and none of them showed up in the row counts.
-⇒ Say "<N> cases / 19 verbs", never "<N> verbs": the case count is not a
+⇒ Say "<N> cases / 20 verbs", never "<N> verbs": the case count is not a
 capability count. The gate now reads the verb table out of `jq.py` and prints
 `M of N verbs covered` plus any untested names, so the two cannot drift again.
 
@@ -933,7 +947,7 @@ written. The live step list is `rebuild.ps1`.
 | 16 | `fix_build_meta.py` | meta fixups |
 | 17 | `stamp_index.py` | `build_version` / `index_content_md5` — **must be last (just before the README sync)**, and the content hash must run while the connection is still open |
 | 18 | `sync_readme_numbers.py` | rewrites the README numeric block **from** the stamp 17 wrote |
-| 19 | `regress_all.py` | the 41-case regression gate (all 19 verbs) **plus** a `sync_readme_numbers.py --check` assertion |
+| 19 | `regress_all.py` | the 42-case regression gate (all 20 verbs) **plus** a `sync_readme_numbers.py --check` assertion |
 
 Steps 17–19 are ordered by data dependency, not by taste: the stamp must be late
 (it md5's the finished DB), the README sync reads `build_version` out of

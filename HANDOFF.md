@@ -381,3 +381,33 @@ POSTCHECK OK / STAMP OK / 41-41 cases / README prose numbers agree with the DB
   `2f60dc10`（build 层重算后内容哈希变了）。
 - **回归门第一次跑是红的**：19/19 停在 README prose 的 `locals_vars` 一项，
   修完数字后手跑 41/41（`tmp/_rebuild_r16.log` 记着这次红与原因）。
+
+---
+
+### 10.12 新增 `jq.py path`（第 20 个 verb，2026-12-10 23:15–23:53）
+
+用户 m02624：「可以，做一下吧」——批准了"参数 → 消费点 → 它门控的调用 → 实参移交"这条路线视图。
+
+**动机**：`use` 给的是"名字出现在哪"，而实际问题是"我改了这个键，它把代码带向哪条分支"。
+两者数据源相同（`var_uses`），只是把行序重排成路线。
+
+**输出四段**（实测 `path n_wall_blocks`）：
+```
+set     broadcast_phys communication/broadcast_phys.f90:1608 [assign] C
+        preset_parameters models/preset_parameters.f90:764 [default] C
+read    26 site(s) in 16 routine(s); 10 compiled
+        log_parameters ... when: ( (grid_to_wall) .or. (extend_existing_grid) ) .and. (n_wall_blocks .gt. 0)
+        flux_grid core/mod_flux_grid.f90:42  2 site(s)  when: xpoint
+calls from flux_grid                      ← 只保留"调用上下文里提到这个键"的边
+        -> grid_double_xpoint_inside_wall  core/mod_flux_grid.f90:49
+           when: (xcase .ge. UPPER_XPOINT) .or. (grid_to_wall .and. (n_wall_blocks .gt. 0)) ...
+handed to (dummy argument of):            ← 只有 `path central_density` 这类会被当实参传的键才有
+```
+- 实现要点：`calls.ctx` 已经是完整 if 上下文（`|` 分隔），所以"这个键门控了哪次调用"直接从 ctx 过滤，不再重新解析源码。
+- 两处刻意的取舍：① 不允许 ungated 的调用块出现（否则 `broadcast_phys` 里 `get_pellet_derived_type` 这种噪声会挤掉真信号）；② `_wrap()` 按词边界截断并去掉开头的 `if `，避免门串被切成 `... (n_wall_blocks .g`。
+- 静态边界写进 docstring 与 `--help`：空 `calls` = "这键被读但从不门控调用"（`grid_to_wall` 就是），不是链断；`set` 为空是正常的（`grid_to_wall` 的值由 `broadcast_phys` + preset 给，读它的例程自己不赋值）。
+- 回归 +3：`('path','n_wall_blocks')` 0 / `('path','zzzznotathing')` 1 / `('path',2)` 用法错误 2 ⇒ **42/42 cases，20/20 verbs**。README §A 加 `3b.` 段、verb 表加一行、三处"19 verbs"改 20、§8 工具表改 `42-case / 20 verbs`。
+- 三份 SKILL.md 同步（全局 `C:\Users\dell\.dsh\skills\`、工作区 `.dsh\skills\`、仓库 `skill/`），md5 均为 `7F10F11E53397212A61C4B0F2B81FF68`（10,611 B）。
+
+**门**：`POSTCHECK OK` / `42/42 cases (20 of 20 verbs)` / `prose agree` / `lists agree`；提交 `path: 参数路线视图（第 20 个 verb）`。
+

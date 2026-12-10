@@ -57,6 +57,8 @@ answer with file:line coordinates.
                             bound array dimensions ([ARRAY BOUND])
     use   <keyword>       read/write sites of a name (+ gate + coupling)
     effective <keyword>   did my namelist change DO anything? -- separates keys
+    path  <keyword>       the ROUTE: where it is set -> who reads it ->
+                            which calls it gates -> which routines receive it
                             that reach the binary from keys nothing consumes
     knife <keyword>       ranked MODIFICATION entry points
     changed [keyword]     files differing from github/develop
@@ -4216,11 +4218,156 @@ def v_use(kw=None):
         p('')
 
 
+def _wrap(s, n):
+    """Cut at a word boundary so gates stay readable."""
+    s = ' '.join(s.split())
+    if s.startswith('if '):
+        s = s[3:]
+    if len(s) <= n:
+        return s
+    cut = s[:n]
+    k = cut.rfind(' ')
+    return (cut[:k] if k > n * 0.6 else cut) + ' ...'
+
+
+def v_path(kw=None):
+    """Follow a namelist key from INPUT to the routines it actually drives.
+
+    `use` answers "where does this name appear"; that is the wrong shape for the
+    question people really ask -- "I set this knob, what does it do?".  `path`
+    keeps the same var_uses rows but orders them as a route:
+
+        set       the lines that assign the value (preset default / namelist read)
+        read      the consuming routines -- compiled ones first, with the gate
+        calls     what those routines call, keeping only call contexts that
+                  mention this key (that is where the knob picks a branch)
+        handed    subroutines the value is passed INTO (dummy arguments)
+
+    Static only: "no recorded use" means the name is not a plain variable -- it
+    may be a derived-type component (`jq.py comp`) or a compile-time parameter
+    (`jq.py param`).  A route that exists is not proof a run executed it.
+    """
+    if not kw:
+        p('usage: jq.py path <key>'); return
+    _decl = re.compile(r'::|intent\s*\(|^\s*nml\s*=', re.I)
+    has_gate = one("SELECT name FROM pragma_table_info('var_uses') WHERE name='gate'")
+    has_dummy = one("SELECT name FROM pragma_table_info('var_uses') WHERE name='dummy_in'")
+    cols = ['file', 'line', 'scope', 'kind', 'text', 'in_scope']
+    if has_gate:
+        cols.append('gate')
+    if has_dummy:
+        cols.append('dummy_in')
+    i_gate = cols.index('gate') if has_gate else None
+    i_dummy = cols.index('dummy_in') if has_dummy else None
+    rs = rows('SELECT %s FROM var_uses WHERE var=? ORDER BY file,line' % ', '.join(cols),
+              kw.lower())
+    if not rs:
+        p('no recorded use of %r' % kw)
+        n_ = one("SELECT grp FROM nml_vars WHERE var=?", kw.lower())
+        if n_:
+            p('  it IS a namelist key (group %r) but nothing in the tree reads it as a variable.' % n_[0])
+        p('  if it is a derived-type field: jq.py comp %s' % kw)
+        p('  if it is a compile-time constant: jq.py param %s' % kw)
+        p('  raw sites (exact FTS text): jq.py search %s' % kw)
+        return True
+    compiled = {r[0]: r[1] for r in rows('SELECT path, compiled FROM build_files')}
+
+    def _c(f):
+        return 'C' if compiled.get(f) else 'x'   # C = compiled for the active MODEL
+
+    # Declarations and routine signatures are not uses (same filter as v_use).
+    sites = []
+    for r in rs:
+        txt = r[cols.index('text')] or ''
+        if _decl.search(txt):
+            continue
+        sites.append(r)
+    sets = [r for r in sites if r[cols.index('kind')] in ('assign', 'default')]
+    reads = [r for r in sites if r[cols.index('kind')] == 'read' and r[5]]
+    nmeta = one("SELECT grp, file, line FROM nml_vars WHERE var=?", kw.lower())
+    p('%s   (%s)' % (kw, ('namelist key, group %r' % nmeta[0]) if nmeta else
+                     'not a namelist key -- component / global / parameter'))
+    # ── set ─────────────────────────────────────────────────────────────────
+    if sets:
+        shown = 0
+        for r in sets:
+            p('  set   %-26s %s:%d  [%s]  %s'
+              % (r[2], r[0], r[1], r[3], _c(r[0])))
+            shown += 1
+            if shown == 4:
+                break
+        if len(sets) > shown:
+            p('        ... %d more set site(s)' % (len(sets) - shown))
+    else:
+        p('  set   (none recorded -- the value arrives as an argument, not an assignment)')
+    # ── read ────────────────────────────────────────────────────────────────
+    if reads:
+        by = collections.Counter((r[2], r[0]) for r in reads)
+        comp = [k for k in by if compiled.get(k[1])]
+        p('  read  %d site(s) in %d routine(s); %d of those routines are compiled [C]'
+          % (len(reads), len(by), len(comp)))
+        ordered = sorted(by.items(), key=lambda kv: (0 if compiled.get(kv[0][1]) else 1,
+                                                     -kv[1], kv[0][0]))
+        for (sc, f), n in ordered[:8]:
+            first = next(r for r in reads if r[2] == sc and r[0] == f)
+            gate = (first[i_gate] or '') if i_gate is not None else ''
+            p('    %s %-28s %s:%-5d %2d site(s)%s'
+              % (_c(f), sc, f, first[1], n,
+                 ('   when: ' + _wrap(gate, 108)) if gate else ''))
+        if len(by) > 8:
+            p('    ... %d more routine(s) -- `jq.py use %s` prints every site'
+              % (len(by) - 8, kw))
+    # ── calls: where this key picks a branch ────────────────────────────────
+    seen_call = 0
+    for (sc, f), _n in sorted(by.items(), key=lambda kv: (0 if compiled.get(kv[0][1]) else 1,
+                                                          -kv[1])) if reads else []:
+        if not compiled.get(f):
+            continue
+        cs = rows("""SELECT callee, line, ctx FROM calls
+                     WHERE caller=? AND caller_file=? AND resolved_id IS NOT NULL
+                     ORDER BY line""", sc, f)
+        if not cs:
+            continue
+        hit = [c for c in cs if kw.lower() in (c[2] or '').lower()]
+        if not hit:
+            continue          # this routine reads the key but the call is not gated by it
+        p('  calls from %s' % sc)
+        for callee, line, ctx in hit[:6]:
+            seg = [x.strip() for x in (ctx or '').split('|')
+                   if kw.lower() in x.lower()]
+            p('    -> %-34s %s:%-5d  when: %s'
+              % (callee, f, line, _wrap(' / '.join(seg), 96)))
+        if len(hit) > 6:
+            p('       ... %d more gated call(s)' % (len(hit) - 6))
+        seen_call += 1
+        if seen_call == 3:
+            break
+    # ── handed on as an argument ────────────────────────────────────────────
+    if i_dummy is not None:
+        handed = [r for r in sites if r[i_dummy]]
+        if handed:
+            seen = set()
+            p('  handed to (dummy argument of):')
+            for r in handed:
+                key = (r[i_dummy], r[0])
+                if key in seen:
+                    continue
+                seen.add(key)
+                p('    %-30s <- %s:%d   (caller %s)'
+                  % (r[i_dummy], r[0], r[1], r[2]))
+                if len(seen) == 6:
+                    break
+            if len(handed) > len(seen):
+                p('    ... %d more hand-off site(s)' % (len(handed) - len(seen)))
+    p('  note: static route -- a site proves the code path exists, not that a run took it.')
+    return False
+
+
 VERBS = {'find': v_find, 'who': v_who, 'call': v_call, 'mod': v_mod, 'file': v_file,
          'use': v_use, 'dead': v_dead,
          'chain': v_chain, 'entry': v_entry, 'hot': v_hot, 'nml': v_nml, 'knife': v_knife,
          'changed': v_changed, 'search': v_search, 'comp': v_comp,
-         'param': v_param, 'effective': v_effective,
+         'param': v_param, 'effective': v_effective, 'path': v_path,
          'build': v_build, 'builddirs': v_builddirs}
 
 # ★ The tables each verb cannot answer without. The dispatcher checks this ONCE
@@ -4247,6 +4394,7 @@ VERB_TABLES = {
     'comp':      ('components',),
     'param':     ('params',),
     'effective': ('var_uses', 'symbols'),
+    'path':      ('var_uses', 'calls'),
     'build':     ('build_files', 'build_meta'),
     'builddirs': ('build_files',),
 }

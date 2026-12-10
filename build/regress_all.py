@@ -66,6 +66,7 @@ CASES = [
     ('mod', 'phys_module'), ('file', 'jorek2_main.f90'),
     ('build', '--meta'),
     ('hot', ''), ('entry', ''), ('dead', ''), ('changed', ''),
+    ('path', 'n_wall_blocks'),
     # ★ The four verbs r10 found UNTESTED (builddirs / call / comp / search).
     # A gate that never runs a verb cannot notice it breaking; these were the
     # only four with zero coverage out of 19.
@@ -89,7 +90,7 @@ MISS_CASES = [
     ('param', 'zzzznotathing'), ('knife', 'zzzznotathing'),
     ('search', 'zzzznotathing'), ('call', 'zzzznotathing'),
     ('mod', 'zzzznotathing'), ('chain', 'zzzznotathing', 'flux_grid'),
-    ('effective', 'zzzznotathing'),
+    ('effective', 'zzzznotathing'), ('path', 'zzzznotathing'),
     ('knife', 'rebuild'),      # neither a routine nor a key; used to exit 0
 ]
 
@@ -112,7 +113,7 @@ NOARG_CASES = [
     # requires an argument -> usage error
     ('find', 2), ('who', 2), ('call', 2), ('mod', 2), ('file', 2),
     ('use', 2), ('comp', 2), ('effective', 2), ('knife', 2),
-    ('search', 2), ('chain', 2),
+    ('search', 2), ('chain', 2), ('path', 2),
     # bare form IS the answer (index overview or list mode) -> 0
     ('nml', 0), ('param', 0), ('hot', 0), ('changed', 0),
     ('dead', 0), ('entry', 0), ('build', 0), ('builddirs', 0),

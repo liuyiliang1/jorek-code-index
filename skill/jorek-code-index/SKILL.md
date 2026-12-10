@@ -41,6 +41,7 @@ python K:\JOREK_code_data\jq.py build --meta
 | namelist 键的含义/默认值/分组 | `jq.py nml <key>` | `meaning`、`default`、`groups`、`enum hints`（枚举会写在 meaning 里） |
 | 它是不是 namelist 键 | `jq.py nml <key>` 无结果 → `jq.py comp <key>` | 很多"参数"其实是派生类型分量（`diff_perp_alpha`、`weight_factor` 都是） |
 | 它在哪被读/写、受什么条件约束 | `jq.py use <key>` | 每处 `file:line` + `when:` 门 + "gated together with" |
+| 这个参数把代码带向哪条路（比 `use` 更像物理链路） | `jq.py path <key>` | `set` → `read`(带门) → 被它门控的 `calls` → 当实参 `handed to` 的例程 |
 | 我的 namelist 改动到底生效没 | `jq.py effective <key>` | `LIVE` / `PLUMBING-ONLY` / `OTHER-BINARY ONLY` / 无消费点 |
 | 子程序定义在哪（含各 model 副本） | `jq.py find <name>` | 定义行、doc 注释、`also defined in:` |
 | 谁调用它 | `jq.py who <name>` | 调用点按 caller 文件分组，`%binding(...)` 是类型绑定调用 |
@@ -67,12 +68,14 @@ python K:\JOREK_code_data\jq.py build --meta
 nml <key>            # 有结果 = 是 namelist 键；无结果 = 转下面
   → comp <key>       # 派生类型分量
   → use <key>        # 所有读写点 + 门 + 同门兄弟键
+  → path <key>       # 同一条信息按"路线"重排：设值 → 谁读(带门) → 被它门控的调用 → 实参移交
   → effective <key>  # 只留"真的进二进制"的消费点
 ```
 
 - `use` 输出里 `=` 是赋值、空格是读；最上面一块通常是 `initialise_parameters` / namelist read，下面才是消费者。
 - `when:` 那行就是"只有 `grid_to_wall` 打开时才有意义"这种判据来源。
 - 传给子程序的实参被标 `DUMMY ARGUMENTS`，**不计入**计数——否则会虚高。
+- `path` 的 `calls` 段只保留「调用上下文里提到这个键」的边：那才是参数在选择分支的地方；`calls` 为空 = 这键被读但从没门控任何调用（`grid_to_wall` 就是），不是链断了。
 
 ### B. 函数："它做什么，谁调它，它调谁"
 
