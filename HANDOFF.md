@@ -46,8 +46,8 @@ python jq.py effective z_end    # 冒烟测试：应看到 21 个站点、19 COM
 | 最新重建日志 | `K:\JOREK_code_data\tmp\_rebuild_r16.log` | 339 行；19 步里第 19 步因 README prose 数字先红，修完后手跑 41/41 + POSTCHECK OK（见 §10.10） |
 | 历史探针 | `K:\JOREK_code_data\tmp\`（123 个 `*.py`）+ `build\old_probes_*/`（294 个） | 一次性脚本，是各轮审计的证据，**别删** |
 
-**当前版本戳**（实测）：`build_version = v4-20261210-224717`，`index_content_md5 = fb323876…`，
-`build 2026-12-10 22:47:17`，`files=758 call_sites=20919`。
+**当前版本戳**（实测）：`build_version = v4-20261210-231535`，`index_content_md5 = 2f60dc10…`，
+`build 2026-12-10 23:15:35`，`files=758 call_sites=20919`。
 
 **规模**（实测自 DB）：758 文件 / 337,843 行 Fortran / 449 模块 / 3,900 符号 / 20,919 call site
 （15,316 解析到 file:line，3,870 外部库，1,179 未解析）/ 230,433 var_uses / 7,948 namelist 声明 / 784 key /
@@ -367,8 +367,17 @@ POSTCHECK OK / STAMP OK / 41-41 cases / README prose numbers agree with the DB
     （短 sha 长度不固定：`bc53cc561` 9 位、`02e54861` 8 位），改成在 `source/`
     里找含 `head[:8]` 的目录。
   - `check_readme_prose.py` 的 `_SRC` 随全库替换指向新目录（否则拿旧树比数）。
+- **收尾两处**（都因为换快照才暴露）：
+  1. `builddirs` 报 `missing on disk = 1` —— 是 `non_regression_tests/unit_tests`
+     在解包时还没有实体（junction 晚建于 build 层）。重跑 `extract_build.py`
+     + `fix_build_meta.py` 后 `n_dirs_missing = 0`（48/48）。
+  2. `jq.py hot` 仍按 symbols 行排，`interp_RZ` 的死副本（data_extractor 里的
+     同名 subroutine）排在编译接口前面；改成按 NAME 去重 + `ORDER BY n_calls
+     DESC, comp DESC`，其余定义数显示为 `[+N other definition(s)]`。
+     现在 row1 = `interp_RZ (interface) elements/mod_interp.f90:29`。
 - **最终**：`POSTCHECK OK` / `41/41` / `README prose in sync` / `lists in sync`
   / `all verbs OK`；`FACTS.md` 已用新 DB 重生成（头行 = `JOREK_sputoff_02e54861`
-  @`02e548613`，changed 115 indexed of 215）。
+  @`02e548613`，changed 115 indexed of 215）。新戳 `v4-20261210-231535` /
+  `2f60dc10`（build 层重算后内容哈希变了）。
 - **回归门第一次跑是红的**：19/19 停在 README prose 的 `locals_vars` 一项，
   修完数字后手跑 41/41（`tmp/_rebuild_r16.log` 记着这次红与原因）。

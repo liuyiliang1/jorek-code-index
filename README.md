@@ -5,7 +5,7 @@ code **without reading 335k lines of Fortran**. Everything here is generated fro
 actual tree, not hand-written from memory; if a number here disagrees with the source,
 the source wins and this file is stale.
 
-Last built: **2026-12-10** (`build_version` = `v4-20261210-224717`, see
+Last built: **2026-12-10** (`build_version` = `v4-20261210-231535`, see
 `jq.py build --meta` for the live value). Refresh with **`.\rebuild.ps1`** (19
 numbered steps — 16 build stages, then the version stamp, the README sync that
 reads that stamp, and the regression gate, plus two post-checks. Do not hand-run
@@ -981,7 +981,7 @@ under-reports badly — use `jq.py file mod_particle_wall_interaction` instead.
 `python build/sync_readme_numbers.py`.** Do not edit them by hand -- if a
 count changes, re-run that script (`sync_readme_numbers.py --check` fails
 when this block is out of date). Authority for the index
-itself is the banner that `jq.py` prints: `index: v4-20261210-224717  fb323876  built 2026-12-10 22:47:17  files=758 call_sites=20919`.
+itself is the banner that `jq.py` prints: `index: v4-20261210-231535  2f60dc10  built 2026-12-10 23:15:35  files=758 call_sites=20919`.
 
 | | |
 |---|---|

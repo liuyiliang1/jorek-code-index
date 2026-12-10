@@ -2663,9 +2663,25 @@ def v_hot(n=20, exclude=None, kw=None):
         # framework. Neither carries structural information.
         sql += (" AND s.file NOT LIKE 'tools/fruit/%' AND s.file NOT LIKE '%/tests/%'"
                 " AND s.file <> 'tools/tr_module.f90'")
-    sql += " ORDER BY n_calls DESC LIMIT ?"
+    sql += " ORDER BY n_calls DESC, comp DESC, s.file, s.line LIMIT ?"
     params = ([f'%{kw.lower()}%'] if kw else []) + [int(n)]
-    r = [x for x in rows(sql, *params) if x[4] and x[4] > 30]
+    raw = [x for x in rows(sql, *params) if x[4] and x[4] > 30]
+    # One line per NAME, not per symbol row. `interp_RZ` exists twice (the
+    # interface in elements/mod_interp.f90 and a per-model subroutine copy in
+    # util/data_extractor/...); both carry the same name-level call count, and
+    # before this dedupe the DEAD copy was printed first because the scan order
+    # of `symbols` put it there. The compiled representative wins (ORDER BY
+    # comp DESC), and the number of other definitions is reported instead of
+    # hidden.
+    r, _others = [], {}
+    _seen = set()
+    for row in raw:
+        _k = row[0].lower()
+        if _k in _seen:
+            _others[_k] = _others.get(_k, 0) + 1
+            continue
+        _seen.add(_k)
+        r.append(row)
     label = f'matching {kw!r}' if kw else 'by call-count'
     scope = ('including test-framework and tr_module wrappers' if exclude == 'all'
              else 'test framework + tr_module wrappers excluded')
@@ -2680,7 +2696,9 @@ def v_hot(n=20, exclude=None, kw=None):
             # binary. `who interp_RZ` already said "[DEAD model copy]"; `hot`
             # promoted it to first place. Mark it here too.
             dead = '' if comp else '   [DEAD model copy -- not compiled]'
-            p(f'  {nc:8d} {nf:7d} {nr:6d}  {nm} ({k})  {f}:{l}{dead}')
+            more = _others.get(nm.lower(), 0)
+            dup = ('   [+%d other definition(s)]' % more) if more else ''
+            p(f'  {nc:8d} {nf:7d} {nr:6d}  {nm} ({k})  {f}:{l}{dead}{dup}')
     elif kw:
         # Zero hits on a name is the single most misleading output this tool can
         # produce, because it reads exactly like "no such name". Point at the
