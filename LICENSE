@@ -19,11 +19,3 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-
----
-
-Scope note: this licence covers the index tooling in this repository
-(jq.py, build/*.py, rebuild.ps1, the documentation and the generated
-statistics). It does NOT cover the JOREK source code itself, which is
-never included here; the index only refers to it by path. JOREK is
-distributed under its own terms.
