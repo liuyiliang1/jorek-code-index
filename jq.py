@@ -2938,8 +2938,21 @@ def v_effective(kw=None):
               'one read feeds executable code, so setting this key reaches the '
               'binary.')
     elif live:
-        p(f'  VERDICT: PARTIAL -- {len(live)} site(s) are compiled, {len(dead)} are '
-          f'not. What you see in the run comes only from the compiled ones.')
+        # ★ 2026-12-11 (user acceptance run): PARTIAL used to fire whenever any
+        # site lived in an uncompiled file -- including the 20 `models/modelNNN/`
+        # copies that every model ships. For `heatsource` all 16 inert sites
+        # were other-MODEL copies, so the verdict read like "this knob is half
+        # wired up" when it is fully wired into the one model this build
+        # compiles. Only a dead site OUTSIDE models/ is a real gap.
+        _realgap = [x for x in dead if not _other_model_copy(x[0])]
+        if not _realgap:
+            p(f'  VERDICT: LIVE ({_active_model_upper() or "active MODEL"}) -- every '
+              f'site is in this build; the {len(dead)} inert site(s) are other-MODEL '
+              f'copies under models/ (normal, not a gap).')
+        else:
+            p(f'  VERDICT: PARTIAL -- {len(live)} site(s) are compiled, {len(dead)} '
+              f'are not ({len(_realgap)} of them outside models/). What you see in '
+              f'the run comes only from the compiled ones.')
     else:
         p(f'  VERDICT: INERT -- none of the {len(r)} site(s) is compiled. Setting '
           f'this key does NOTHING in this build; the code that reads it belongs '
@@ -3639,7 +3652,11 @@ def v_build(kw=None):
         # bound inert. 3 = rebuild first (README §7 one ladder).
         return INCOMPLETE
     if kw in ('--meta', 'meta'):
-        p('active MODEL = %s   (%s compiled / %s files)'
+        # ★ 2026-12-11 (user acceptance run): say INFERRED out loud. `model600`
+        # is deduced from the source tree, not read from a Makefile.inc that
+        # does not exist -- a reader quoting "active MODEL = model600" as if it
+        # were the build's own statement would be over-claiming.
+        p('active MODEL = %s   (%s compiled / %s files)   [INFERRED from the tree]'
           % (meta.get('active_model'), meta.get('n_compiled_files'),
              meta.get('n_files')))
         p('model comes from %s' % meta.get('model_source'))
@@ -3733,6 +3750,39 @@ def v_builddirs():
     p('  %s' % meta.get('duplicate_check_lines'))
     for n, fl in rows('SELECT name, files FROM build_conflicts'):
         p('  %-22s <- %s' % (n, fl))
+
+
+def _nml_read_sites(key):
+    """Where is this namelist key READ IN from the input file?  [(file, line, grp)]
+
+    ★ 2026-12-11 (user acceptance run): `use n_leg_mid_1` listed the default,
+    the broadcast and every consumer but NOT the one line that loads the value
+    from the namelist -- the first thing anyone looks for. It cannot come from
+    `var_uses`: the source says `read(42,in1)`, naming the GROUP, so the key
+    never appears on that line. Resolve it the other way round: ask which
+    group declares the key (`nml_vars`), then scan the COMPILED copies of the
+    file that declares that group for `read(<unit>,<grp>)`.
+    """
+    g = one("SELECT grp FROM nml_vars WHERE var=? LIMIT 1", key)
+    if not g or not g[0]:
+        return []
+    grp = g[0]
+    pat = re.compile(r'\bread\s*\(\s*[^,()]*,\s*' + re.escape(grp) + r'\s*\)', re.I)
+    compiled = {x for (x,) in rows("SELECT path FROM build_files WHERE compiled=1")}
+    out, seen = [], set()
+    for f in [x for (x,) in rows("SELECT DISTINCT file FROM nml_vars WHERE grp=?", grp)
+              if x in compiled]:
+        if f in seen:
+            continue
+        seen.add(f)
+        try:
+            with open(os.path.join(SRC, f), encoding='utf-8', errors='replace') as fh:
+                for i, line in enumerate(fh, 1):
+                    if pat.search(line.partition('!')[0]):
+                        out.append((f, i, grp))
+        except OSError:
+            pass
+    return out
 
 
 def v_use(kw=None):
@@ -3868,6 +3918,19 @@ def v_use(kw=None):
     p(f'{len(r)} site(s) for {kw!r}  '
       f'({writes} assign, {len(r)-writes} read)'
       + (f'   [{defs} of the assigns are the DEFAULT, in preset_parameters]' if defs else ''))
+    # ★ 2026-12-11: the namelist read-in line. `read(42,in1)` names the group,
+    # not the key, so var_uses cannot hold it -- and every consumer listing
+    # therefore started one hop too late. Print it first: it is the site that
+    # decides whether the input file value is ever loaded at all.
+    _nrs = _nml_read_sites(kw.lower())
+    if _nrs:
+        _comp = {x for (x,) in rows("SELECT path FROM build_files WHERE compiled=1")}
+        p('  read in from the namelist:')
+        for _f, _ln, _g in _nrs[:4]:
+            p('    %s %-28s %s:%-5d read(<unit>,%s)'
+              % ('C' if _f in _comp else 'x', 'initialise_parameters', _f, _ln, _g))
+        if len(_nrs) > 4:
+            p('    ... %d more namelist read(s)' % (len(_nrs) - 4))
     # ★ Does `obj%kw` mean THIS type's field? 169 of 862 component names are
     # declared by several types (`q` by 7), and var_uses stores them under the
     # bare name -- so the count above mixes two different things: real
@@ -4300,23 +4363,46 @@ def v_path(kw=None):
             p('        ... %d more set site(s)' % (len(sets) - shown))
     else:
         p('  set   (none recorded -- the value arrives as an argument, not an assignment)')
+    # ★ 2026-12-11: the input-file load itself. `read(42,in1)` names the group,
+    # so no var_uses row can carry it -- without this line the route starts at
+    # the default and never shows the line that actually reads the run's input.
+    for _f, _ln, _g in _nml_read_sites(kw.lower())[:3]:
+        p('  set   %-26s %s:%d  [namelist read]  %s'
+          % ('initialise_parameters', _f, _ln, _c(_f)))
     # ── read ────────────────────────────────────────────────────────────────
     if reads:
+        def _g(r):
+            return (r[i_gate] or '') if i_gate is not None else ''
         by = collections.Counter((r[2], r[0]) for r in reads)
+        bygate = collections.Counter((r[2], r[0], _g(r)) for r in reads)
         comp = [k for k in by if compiled.get(k[1])]
         p('  read  %d site(s) in %d routine(s); %d of those routines are compiled [C]'
           % (len(reads), len(by), len(comp)))
-        ordered = sorted(by.items(), key=lambda kv: (0 if compiled.get(kv[0][1]) else 1,
-                                                     -kv[1], kv[0][0]))
-        for (sc, f), n in ordered[:8]:
-            first = next(r for r in reads if r[2] == sc and r[0] == f)
-            gate = (first[i_gate] or '') if i_gate is not None else ''
+        # ★ 2026-12-11 (user acceptance run): one line per (routine, gate).
+        # The old key was (routine, file) and it printed only the FIRST row's
+        # gate, so `element_matrix_fft` showed "5 site(s) when: with_TiTe" while
+        # :1278 was the `NOT (with_TiTe)` branch and :1296+ were threshold
+        # guards -- a single-temperature run reads that as "this key only works
+        # with TiTe", which is exactly backwards.
+        ordered = sorted(bygate.items(),
+                         key=lambda kv: (0 if compiled.get(kv[0][1]) else 1,
+                                         -kv[1], kv[0][0], kv[0][2]))
+        shown, per_routine = 0, collections.Counter()
+        for (sc, f, gate), n in ordered:
+            if per_routine[(sc, f)] >= 6:
+                continue
+            per_routine[(sc, f)] += 1
+            first = next(r for r in reads
+                         if r[2] == sc and r[0] == f and _g(r) == gate)
             p('    %s %-28s %s:%-5d %2d site(s)%s'
               % (_c(f), sc, f, first[1], n,
                  ('   when: ' + _wrap(gate, 108)) if gate else ''))
-        if len(by) > 8:
-            p('    ... %d more routine(s) -- `jq.py use %s` prints every site'
-              % (len(by) - 8, kw))
+            shown += 1
+            if shown >= 12:
+                break
+        if len(ordered) > shown:
+            p('    ... %d more gate group(s) -- `jq.py use %s` prints every site'
+              % (len(ordered) - shown, kw))
     # ── calls: where this key picks a branch ────────────────────────────────
     seen_call = 0
     for (sc, f), _n in sorted(by.items(), key=lambda kv: (0 if compiled.get(kv[0][1]) else 1,

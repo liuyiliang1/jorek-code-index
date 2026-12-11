@@ -72,8 +72,10 @@ nml <key>            # 有结果 = 是 namelist 键；无结果 = 转下面
   → effective <key>  # 只留"真的进二进制"的消费点
 ```
 
-- `use` 输出里 `=` 是赋值、空格是读；最上面一块通常是 `initialise_parameters` / namelist read，下面才是消费者。
-- `when:` 那行就是"只有 `grid_to_wall` 打开时才有意义"这种判据来源。
+- `use` 输出里 `=` 是赋值、空格是读；最上面一块 `read in from the namelist:` 是真正把输入文件读进来的那行（`read(42,in1)` 只提组名、不提键名，所以它不在 site 列表里），下面才是消费者。
+- `when:` 那行就是"只有 `grid_to_wall` 打开时才有意义"这种判据来源。**同一例程的多个站点会按门分行**（`with_TiTe` / `NOT (with_TiTe)` / 阈值守卫各占一行）——看到一行写 "5 site(s) when: with_TiTe" 就以为"这键要 TiTe"，是读错方向了。
+- `path` 的 `set` 段同样会打 `[namelist read]`；`effective` 的 inert 站点若全是 `[other MODEL copy]`，判 `LIVE (MODEL600)` 而不是 `PARTIAL`。
+- 行号属于**当前快照**（`source/JOREK_sputoff_<sha>`），不等于生产二进制的分支；把行号交给别人时要连快照 SHA 一起给。
 - 传给子程序的实参被标 `DUMMY ARGUMENTS`，**不计入**计数——否则会虚高。
 - `path` 的 `calls` 段只保留「调用上下文里提到这个键」的边：那才是参数在选择分支的地方；`calls` 为空 = 这键被读但从没门控任何调用（`grid_to_wall` 就是），不是链断了。
 

@@ -411,3 +411,22 @@ handed to (dummy argument of):            ← 只有 `path central_density` 这�
 
 **门**：`POSTCHECK OK` / `42/42 cases (20 of 20 verbs)` / `prose agree` / `lists agree`；提交 `path: 参数路线视图（第 20 个 verb）`。
 
+## §10.13 实测验收驱动的三处修正（2026-12-11）
+
+用户拿刚手工查过的五件事去对账（`nml n_leg_mid_1` / `path use_zkperp_times_density` / `effective heatsource` / `find interp` / `nml diff_perp_alpha`），结论"对得上"，但点出三处会误读的输出，以及两条引用时必须带着的前提。
+
+**三处修正（都是"退出码 0、文字却错"这一类，回归改成字符串钉死）**
+
+| # | 现象 | 根因 | 改法 |
+|---|---|---|---|
+| 1 | `path` 把同一例程的 5 个读点折成一行 `:1255 5 site(s) when: with_TiTe` | 分组键是 `(scope, file)`，`when:` 只取第一行 | 分组键改 `(scope, file, gate)`，每门一行（同例程最多 6 行）；`element_matrix_fft` 现打印 `with_TiTe` / `NOT (with_TiTe)` / 三个阈值守卫 |
+| 2 | `effective heatsource` 判 `PARTIAL`，读起来像"参数没接上" | 只要有一个站点不在编译集就 PARTIAL，而 16 个 inert 全是 `models/modelNNN/` 的其它模型副本 | inert 全为 `[other MODEL copy]` ⇒ `LIVE (MODEL600)`，并写明"正常，不是缺口"；只有 `models/` 之外的死站点才算 PARTIAL |
+| 3 | `use <key>` 里没有 namelist 读入点 | `read(42,in1)` 只提组名不提键名，`var_uses` 结构上不可能有这行 | 新增 `_nml_read_sites()`：由 `nml_vars` 取组 → 在该组的**已编译**副本里扫 `read(<unit>,<grp>)`；`use` 打 `read in from the namelist:`、`path` 打 `[namelist read]` |
+
+**两条前提写进输出/文档**：`build --meta` 的 `active MODEL` 加 `[INFERRED from the tree]`（树里没有 `Makefile.inc`，是推断的）；README §A 3b 与 SKILL 加一条"行号属于当前快照 `source/JOREK_sputoff_<sha>`，不等于生产二进制的分支，引用行号必须连 SHA 一起给"。
+
+**验证**：`use n_leg_mid_1` 现首行 `read in from the namelist: models/model600/initialise_parameters.f90:262 read(<unit>,in1)`（另 :265 `read(5,in1)`）；`path use_zkperp_times_density` 5 个门分行 + 两条 `[namelist read]`；`effective heatsource` → `VERDICT: LIVE (MODEL600)`。
+
+**回归**：新增 `CONTENT_CASES`（字符串钉死 5 条：`when: NOT (with_TiTe)` / `[namelist read]` / `read in from the namelist` / `VERDICT: LIVE (MODEL600)` / `[INFERRED from the tree]`），hit 表 +3 ⇒ **45/45 cases，20/20 verbs**；门全绿。
+
+

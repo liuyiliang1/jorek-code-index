@@ -80,6 +80,11 @@ layers and each layer has a different verb.
        `if (restart)` -> `if (ierr /= 0)` looks unconditional until you see
        the outer layer. A trailing `(out of scope: N occurrence(s)...)` block
        is NOT part of the count above -- it says what was filtered and why.
+       A `read in from the namelist:` block at the top names the line that
+       loads the value from the input file (`read(42,in1)`). It cannot come
+       from the site list: that statement names the GROUP, not the key, so
+       without it the list starts at the preset default and never shows the
+       load -- the first thing anyone asks when a key "does nothing".
        If the name is a DERIVED-TYPE field, `use` reports it in three lines:
        `of these, N are written as `obj%key``, `declared by: <type(s)>`, and a
        caveat that the OBJECT on each line is a local declaration this index
@@ -106,12 +111,20 @@ layers and each layer has a different verb.
           (what those consumers call, kept only when the call context mentions
           this key -- that is where the knob picks a branch), and `handed to`
           (subroutines that receive it as a dummy argument).
+       `read` prints one line per (routine, GATE), not per routine: a routine
+       whose five sites sit in `with_TiTe`, `NOT (with_TiTe)` and three
+       threshold guards must not collapse into "5 site(s) when: with_TiTe" --
+       a single-temperature run would read that as "the key needs TiTe", which
+       is exactly backwards. `set` also prints the `[namelist read]` line(s).
        Two limits worth knowing before you trust it: for a grid key such as
        `grid_to_wall` there is no `set` line inside the reader's own routine --
        the value is written by `broadcast_phys` and by a preset default, so an
        empty `calls` section means "this key is read but never gates a call",
        not "the route is missing"; and the route is STATIC -- it proves the code
        path exists, never that a run took it.
+       ⚠ Line numbers belong to THIS snapshot (`source/JOREK_sputoff_<sha>`),
+       not to whatever branch the production binary was built from. Quote the
+       snapshot SHA alongside any line number you hand to someone else.
 
 4. jq.py knife <keyword>
        -> if you want to CHANGE the behaviour, not just find it: ranked
@@ -128,6 +141,14 @@ counts in-scope sites after dummy arguments and import lines are filtered. Trust
 `use` for "how much does this really affect". The two numbers are *not* meant to
 be equal — they differ by exactly the rows `use` filtered out (`nml xcase` 428 vs
 `use xcase` 427), which is the filter doing its job.
+
+**`effective` answers a different question: is the knob wired into THIS build?**
+`use` lists sites in every `models/modelNNN/` copy, and the Makefile compiles
+one of them. `LIVE` = every live site is compiled; `INERT` = nothing compiled
+reads it (setting it does nothing); `OTHER-BINARY ONLY` = compiled, but only
+into a tool such as `jorek2_fast_camera`. Inert sites that are `[other MODEL
+copy]` are normal, not a gap — the verdict says `LIVE (MODEL600)` and counts
+them, rather than crying `PARTIAL` over code this build never compiles.
 
 ### B. "What does this routine do, and who calls it?"
 
@@ -339,6 +360,10 @@ python jq.py build [substr]        # IS THIS FILE IN THE BINARY? (see §6.1)
 python jq.py builddirs             # the DIRS list + basename collisions
 python jq.py changed [keyword]     # files differing from github/develop
 python jq.py search <text>         # FTS over all docs
+python jq.py use   <name>          # every read/write site, with the `when:` gate
+python jq.py effective <key>       # is this knob wired into THIS build? (LIVE/INERT)
+python jq.py path  <key>           # the route: set -> read -> gated calls -> handed
+python jq.py knife <keyword>       # where to CHANGE it: ranked entry points
 ```
 
 Raw-JSONL fallbacks, when you want the whole record:

@@ -67,6 +67,13 @@ CASES = [
     ('build', '--meta'),
     ('hot', ''), ('entry', ''), ('dead', ''), ('changed', ''),
     ('path', 'n_wall_blocks'),
+    # ★ 2026-12-11 (user acceptance run): the three answers that were WRONG in
+    # ways exit codes cannot see -- `path` collapsed a routine's branches into
+    # one gate, `effective` cried PARTIAL over other-MODEL copies, `use` never
+    # showed the namelist read. They are hits; the strings are pinned below.
+    ('path', 'use_zkperp_times_density'),
+    ('effective', 'heatsource'),
+    ('use', 'n_leg_mid_1'),
     # ★ The four verbs r10 found UNTESTED (builddirs / call / comp / search).
     # A gate that never runs a verb cannot notice it breaking; these were the
     # only four with zero coverage out of 19.
@@ -92,6 +99,24 @@ MISS_CASES = [
     ('mod', 'zzzznotathing'), ('chain', 'zzzznotathing', 'flux_grid'),
     ('effective', 'zzzznotathing'), ('path', 'zzzznotathing'),
     ('knife', 'rebuild'),      # neither a routine nor a key; used to exit 0
+]
+
+# ★ 2026-12-11 (user acceptance run): content pins for answers that were wrong
+# while still exiting 0. Each tuple is (verb, arg, string that MUST appear).
+CONTENT_CASES = [
+    # `path` printed one gate per ROUTINE, so 5 sites at :1255/1278/1296/1304/
+    # 1313 appeared as "5 site(s) when: with_TiTe" -- the NOT(with_TiTe) branch
+    # and three threshold guards vanished. Each gate is now its own line.
+    ('path', 'use_zkperp_times_density', 'when: NOT (with_TiTe)'),
+    # The input load: `read(42,in1)` names the group, so no var_uses row can
+    # carry it -- both verbs used to start at the default and never show it.
+    ('path', 'use_zkperp_times_density', '[namelist read]'),
+    ('use', 'n_leg_mid_1', 'read in from the namelist'),
+    # PARTIAL fired over 16 `[other MODEL copy]` sites and read like "half wired
+    # up"; for heatsource every live site is in model600.
+    ('effective', 'heatsource', 'VERDICT: LIVE (MODEL600)'),
+    # `build --meta` must not let an inferred model look like a read one.
+    ('build', '--meta', '[INFERRED from the tree]'),
 ]
 
 # ★ Cases where the CALL is malformed, not the query. These must exit 2 -- a
@@ -176,6 +201,14 @@ def main():
                         (body[0][:110] if body else '(no output)')))
         elif not body:
             bad.append((verb, arg, 'MISSED SILENTLY', 'exit 1 with no message'))
+
+    # ★ Content pins: an answer can be wrong while exiting 0 and printing text.
+    for verb, arg, want in CONTENT_CASES:
+        r = subprocess.run([PY, '-X', 'utf8', JQ, verb, arg],
+                           capture_output=True, text=True, encoding='utf-8')
+        if want not in (r.stdout or ''):
+            bad.append((verb, arg, 'MISSING %r' % want,
+                        (r.stdout or '').strip().split('\n')[-1][:110]))
 
     # ★ Usage errors are their own contract: exit 2, never 0 and never 1.
     for c in USAGE_CASES:
