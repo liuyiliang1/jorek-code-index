@@ -15,6 +15,7 @@ build/_audit_r13/
 build/__pycache__/
 
 # Backups made while editing (kept on disk so a failed edit can be reverted).
+_scratch/
 *.bak*
 *.rfixbak*
 tmp_*.txt

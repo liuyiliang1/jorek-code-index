@@ -66,6 +66,28 @@ answer with file:line coordinates.
     build [--meta]        which MODEL is compiled, and from where
     builddirs             per-model build-directory layout
 
+============================= GLOBAL SWITCHES ============================
+
+Every verb accepts these; they are stripped before the verb sees its query:
+
+    --compiled-only       keep only rows whose file is in the ACTIVE MODEL's
+                            build -- drops the 19 other models' stale copies
+                            (measured: `use neo` 96 sites -> 26)
+    --limit N             per-scope row cap (default 14; `use` prints up to N
+                            rows per scope instead)
+    --json                one JSON document on stdout instead of prose:
+                            {tool, index{version,content_md5,built,files,
+                             call_sites,active_model}, verb, query, flags,
+                             exit, rows[], text[]}
+                            `rows` is structured for nml / use / path / find;
+                            every other verb answers through `text`.
+                            `exit` mirrors the shell status (a wrapper that
+                            pipes through `jq` would otherwise lose it).
+    --quiet-stamp         suppress the `index: ...` line (machine parsing)
+
+Output goes to stdout; the one-line `loading index ...` progress note and a
+`took N s` note (only when > 2 s, i.e. cold disk) go to STDERR.
+
 Worked examples against this tree:
 
     jq.py find initialise_equilibrium
@@ -106,7 +128,7 @@ Traps this tool already handles for you:
 def _doc():
     return __doc__
 
-import json, os, re, sys, io, sqlite3, collections, difflib
+import json, os, re, sys, io, sqlite3, collections, difflib, time
 
 # jq.py sits AT the root of the data folder, so ROOT is HERE -- not its parent.
 # (os.path.dirname('K:\JOREK_code_data') is 'K:\', i.e. the drive root, which made
@@ -128,7 +150,63 @@ def rows(sql, *a):
     return conn().execute(sql, a).fetchall()
 
 def p(*x):
-    print(*x)
+    """Print a line -- or BUFFER it when `--json` is on.
+
+    ★★ 2026-12-11 (agent feedback): the caller here is an LLM agent, not a
+    human (user: "我只需要让 agent 调用，我本人是不会调用这个的"). Two
+    consequences: the answer must be machine-readable on request, and the
+    caller must be able to CUT it before it costs context.
+    """
+    s = ' '.join(str(v) for v in x)
+    if _FLAGS['json']:
+        _JSON_LINES.append(s)
+        return
+    print(s)
+
+
+# Output-mode switches, set once in main() from the command line.
+#   json           one JSON document on stdout instead of prose
+#   compiled_only  drop every row whose file is not in the active MODEL's build
+#   limit          per-scope row cap (`--limit N`)
+_FLAGS = {'json': False, 'compiled_only': False, 'limit': None,
+          'nml_group_kw': ''}
+_JSON_LINES = []          # every p() line, for verbs without structured rows
+_JSON_ROWS = []           # structured rows from verbs that fill them
+
+
+def _emit(**kw):
+    """Register one structured row for --json. Verbs that never call this
+    still answer under --json, but only through the `text` array -- documented
+    in README §7 rather than silently pretending every verb is structured."""
+    if _FLAGS['json']:
+        _JSON_ROWS.append(kw)
+
+
+def _json_out(verb, query, code):
+    """Emit the one JSON document for this invocation (after verb work, before
+    exit). Exit code is carried INSIDE the document as well, because a wrapper
+    that pipes `| jq` loses the shell status."""
+    try:
+        meta = dict(rows("SELECT key,value FROM build_meta"))
+    except sqlite3.Error:
+        meta = {}
+    doc = {
+        'tool': 'jq.py',
+        'index': {'version': meta.get('build_version'),
+                  'content_md5': meta.get('index_content_md5'),
+                  'built': meta.get('index_built'),
+                  'files': meta.get('n_files'),
+                  'call_sites': meta.get('n_calls'),
+                  'active_model': meta.get('active_model')},
+        'verb': verb,
+        'query': query,
+        'flags': {'compiled_only': _FLAGS['compiled_only'],
+                  'limit': _FLAGS['limit']},
+        'exit': code,
+        'rows': _JSON_ROWS,
+        'text': _JSON_LINES,
+    }
+    sys.stdout.write(json.dumps(doc, ensure_ascii=False, indent=1) + '\n')
 
 
 # Sentinel returned by `_require_tables` consumers: "I cannot answer because
@@ -390,6 +468,9 @@ def v_find(name):
                          % (len(_files), len(_m), len(_o), len(_c)))
     _dupe_shown = False
     for nm, kind, scope, f, l, args, doc, copies in r:
+        _emit(name=nm, kind=kind, file=f, line=l, scope=(scope or None),
+              args=(args or None), doc=(doc or None), copies=copies,
+              compiled=(f in compiled), exact=bool(exact))
         p(f'  {kind:11s} {nm:34s} {f}:{l}   scope={scope or "(file)"}')
         # Silence and "no doc" look identical to a stranger, and this tree has
         # plenty of both: says so rather than letting the gap read as a truncation.
@@ -3276,7 +3357,10 @@ def v_nml(kw=None):
         p('Fix: python build/extract_nml_vars.py   (then re-run this verb)')
         return
     if kw and kw.lower() == 'group':
-        g = sys.argv[3] if len(sys.argv) > 3 else ''
+        # ★ 2026-12-11: read the value from the dispatcher, not sys.argv --
+        # `jq.py --json nml group in1` shifts sys.argv so argv[3] is the
+        # literal 'group', which silently listed every group again.
+        g = _FLAGS.get('nml_group_kw') or ''
         # rows() is `rows(sql, *params)` -- variadic, not (sql, tuple).
         # Passing ('%x%',) binds ONE parameter whose value is a tuple and dies with
         # "Error binding parameter 1: type 'tuple' is not supported".
@@ -3357,8 +3441,7 @@ def v_nml(kw=None):
             uses[v] = n
 
     p(f'{len(byvar)} distinct namelist key(s)' + (f' matching {kw!r}' if kw else '') +
-      f'  ({len(r)} declarations):')
-    # Enum harvest: a character key is only usable if you know its legal values,
+      f'  ({len(r)} declarations):')    # Enum harvest: a character key is only usable if you know its legal values,
     # and the declaration never says. The comparisons do:
     #   if (tokamak_device(1:4) .eq. 'MAST') then
     # Collect every string literal compared against this key anywhere in the
@@ -3409,6 +3492,15 @@ def v_nml(kw=None):
     # model002 -- the fix was a no-op until the row was unpacked.
     compiled_paths = {p for (p,) in
                       rows("SELECT path FROM build_files WHERE compiled=1")}
+    # ★★ 2026-11-11 (agent feedback): a key can be declared by a STANDALONE
+    # program (util/neoclass_program declares its own /in1/ central_density,
+    # which is a NORMALISED INPUT DENSITY, not the model's axis density). Both
+    # used to look like the same key, and the standalone copy was invisible
+    # because `nml` only printed the first compiled declaration. Mark them.
+    def _standalone(f):
+        p_ = (f or '').replace('\\', '/')
+        return (p_ not in compiled_paths) and (p_.startswith('util/')
+                                              or p_.startswith('tools/'))
     for v in sorted(byvar)[:30]:
         locs = byvar[v]
         # ★ The example declaration must be a COMPILED one.
@@ -3421,10 +3513,22 @@ def v_nml(kw=None):
         # not part of the binary at all. `knife` and `use` already rank
         # compiled copies first; `nml` never joined build_files.
         live = [x for x in locs if x[1] in compiled_paths]
-        pick = live[0] if live else locs[0]
+        stand = [x for x in locs if _standalone(x[1])]
+        pick = live[0] if live else (stand[0] if stand else locs[0])
+        # ★ One count line instead of a bare "N decl(s)": an agent deciding
+        # whether to trust the key needs to know how much of it is in the
+        # binary. `[not compiled]` alone conflates "another MODEL's copy" with
+        # "a separate executable" -- two very different answers.
+        cnt = f'{len(locs):3d} decl(s)'
+        if live:
+            cnt += f' · {len(live)} compiled [C]'
+        if stand:
+            cnt += f' · {len(stand)} STANDALONE'
+        _other = len(locs) - len(live) - len(stand)
+        if _other:
+            cnt += f' · {_other} other-MODEL/dead'
         note = '' if live else '   [not compiled]'
-        p(f'  {v:26s} &{pick[0]:14s} {len(locs):3d} decl(s)  '
-          f'e.g. {pick[1]}:{pick[2]}{note}')
+        p(f'  {v:26s} &{pick[0]:14s} {cnt}  e.g. {pick[1]}:{pick[2]}{note}')
         if have_doc:
             if v in docs:
                 d, f, ln, _g, _rk, t = docs[v]
@@ -3455,28 +3559,46 @@ def v_nml(kw=None):
                 # that is a wrong answer. Tailor the failure mode to the declared
                 # kind: an integer overflows, a real silently degrades, a logical
                 # has no out-of-range at all (it is whatever Fortran reads).
+                #
+                # ★★ 2026-12-11 (agent feedback): this used to be 3 lines of
+                # prose per key, so 5 keys cost ~1/3 of the output. One line
+                # keeps the same answer; the typing is what a caller needs.
                 kd = kind_keys.get(v.lower())
                 if kd == 'logical':
-                    p('      VALUES  : .true. / .false. (no value check; anything '
-                      'else is a read error at parse time)')
+                    p('      VALUES  : .true. / .false.  '
+                      '(unchecked; anything else is a read error at parse time)')
                 elif kd == 'real':
-                    p('      VALUES  : (no value check anywhere in the tree; a real '
-                      'key is')
-                    p('                 not validated, so an out-of-range or '
-                      'negative value is')
-                    p('                 accepted and fails later as a bad '
-                      'denominator or a wrong result)')
+                    p('      VALUES  : unchecked (real; no validation anywhere -- '
+                      'out-of-range or negative is accepted, fails later)')
                 else:
-                    p('      VALUES  : (no value check anywhere in the tree; an '
-                      'integer key')
-                    p('                 is not validated, so an out-of-range value '
-                      'is')
-                    p('                 accepted and fails later as an overflow or '
-                      'a wrong result)')
+                    p('      VALUES  : unchecked (integer; no validation anywhere -- '
+                      'out-of-range is accepted, overflows or fails later)')
+            # ★★ 2026-12-11: a standalone program declaring the SAME key name is
+            # a different key in a different executable -- util/neoclass_program
+            # reads /in1/ central_density as a NORMALISED input density, not the
+            # model's axis density. Without this line an agent that greps the
+            # key can "fix" the wrong meaning.
+            for (_g, _f2, _l2) in stand[:2]:
+                p(f'      also    : &{_g} {_f2}:{_l2}   [STANDALONE -- separate '
+                  f'executable, NOT jorek_model]')
             if v in uses:
                 p(f'      used at : {uses[v]} sites  ->  `jq.py use {v}`')
             else:
                 p('      used at : 0 sites (declared only)')
+        # ── --json row (one per key) ────────────────────────────────────────
+        _emit(key=v, group=pick[0], decls=len(locs),
+              compiled_decls=len(live), standalone_decls=len(stand),
+              decl_file=pick[1], decl_line=pick[2],
+              decl_is_compiled=bool(live),
+              also_standalone=['%s:%s' % (x[1], x[2]) for x in stand],
+              meaning=(docs[v][0] or None) if v in docs else None,
+              meaning_src=('%s:%s' % (docs[v][1], docs[v][2]))
+              if v in docs and docs[v][0] else None,
+              default=defs[v][0] if v in defs else None,
+              default_src=('%s:%s' % (defs[v][1], defs[v][2]))
+              if v in defs else None,
+              values=sorted(enum_vals[v]) if v in enum_vals else None,
+              use_sites=uses.get(v))
 
 def v_changed(kw=None):
     """Files differing from github/develop, optionally filtered.
@@ -3900,6 +4022,19 @@ def v_use(kw=None):
     decls = [x for x in r if _isdecl(x)]
     if decls:
         r = [x for x in r if not _isdecl(x)]
+    # ★★ 2026-12-11 (agent feedback): `--compiled-only`. An agent asking "what
+    # reads this key" almost always means the binary that will run, not the 20
+    # other MODELs' stale copies; filtering here (before the grouping) keeps
+    # every count below honest about what was dropped.
+    if _FLAGS['compiled_only']:
+        _cs = {x for (x,) in rows("SELECT path FROM build_files WHERE compiled=1")}
+        _n0 = len(r)
+        r = [x for x in r if x[0] in _cs]
+        if not r:
+            p(f'no COMPILED site for {kw!r} -- the {_n0} site(s) that exist are '
+              f'all in other MODELs / dead programs')
+            p('  (drop --compiled-only to see them)')
+            return True
     for row in r:
         f, ln, sc, kind, txt = row[:5]
         gate = row[i_gate] if i_gate is not None else None
@@ -3918,6 +4053,19 @@ def v_use(kw=None):
     p(f'{len(r)} site(s) for {kw!r}  '
       f'({writes} assign, {len(r)-writes} read)'
       + (f'   [{defs} of the assigns are the DEFAULT, in preset_parameters]' if defs else ''))
+    # ★★ 2026-12-11 (agent feedback): `path` had a one-line orientation header
+    # and `use` did not, so a 121-line dump gave no way to tell how much of it
+    # was the live binary vs other MODELs' copies without reading every row.
+    # Same numbers, one line, before the dump.
+    _cset0 = {x for (x,) in rows("SELECT path FROM build_files WHERE compiled=1")}
+    _amdir0 = _active_model_upper().lower()
+    _nrout = len({(x[2], x[0]) for x in r})
+    _ncomp = len({x[0] for x in r if x[0] in _cset0})
+    _ncopy = sum(1 for x in r if _other_model_copy(x[0], _amdir0))
+    p(f'  = {_nrout} routine(s) / {len({x[0] for x in r})} file(s); '
+      f'{_ncomp} compiled [C], {_ncopy} other-MODEL copy'
+      + (f', {len(decls)} declaration/signature line(s) excluded' if decls else '')
+      + ('   [--compiled-only]' if _FLAGS.get('compiled_only') else ''))
     # ★ 2026-12-11: the namelist read-in line. `read(42,in1)` names the group,
     # not the key, so var_uses cannot hold it -- and every consumer listing
     # therefore started one hop too late. Print it first: it is the site that
@@ -4021,7 +4169,17 @@ def v_use(kw=None):
         def _rank(row_):
             fp = row_[0]
             return (1 if _is_model_copy(fp) else 0, fp, row_[1])
-        shown = sorted(byscope[sc], key=_rank)[:14]
+        _cap = _FLAGS['limit'] or 14
+        _allrows = sorted(byscope[sc], key=_rank)
+        shown = _allrows[:_cap]
+        # ★ --json: structured rows for the rows that get printed. The
+        # "N more" tail stays in `text` on purpose -- an agent that wants the
+        # rest lowers `--limit` instead of paying for a 560-row document.
+        for _f3, _ln3, _kd3, _tx3, _g3, _gk3, _a3, _q3 in shown:
+            _emit(file=_f3, line=_ln3, scope=sc, kind=_kd3, when=_g3,
+                  couples=(_gk3 or None), qual=(_q3 or None),
+                  compiled=(_f3 in _cset0), model_copy=_is_model_copy(_f3),
+                  expr=(_tx3 or '')[:160])
         # ★ When the name is a DERIVED-TYPE FIELD, the same field name belongs to
         # several types and the receiver on the line is the only thing that tells
         # them apart: `weight_factor` is type_wall_act_config's yield albedo in
@@ -4354,6 +4512,9 @@ def v_path(kw=None):
     if sets:
         shown = 0
         for r in sets:
+            # --json: one row per printed site, `section` says which block.
+            _emit(section='set', routine=r[2], file=r[0], line=r[1],
+                  kind=r[3], compiled=bool(compiled.get(r[0])))
             p('  set   %-26s %s:%d  [%s]  %s'
               % (r[2], r[0], r[1], r[3], _c(r[0])))
             shown += 1
@@ -4367,6 +4528,9 @@ def v_path(kw=None):
     # so no var_uses row can carry it -- without this line the route starts at
     # the default and never shows the line that actually reads the run's input.
     for _f, _ln, _g in _nml_read_sites(kw.lower())[:3]:
+        _emit(section='set', routine='initialise_parameters', file=_f,
+              line=_ln, kind='namelist read', group=_g,
+              compiled=bool(compiled.get(_f)))
         p('  set   %-26s %s:%d  [namelist read]  %s'
           % ('initialise_parameters', _f, _ln, _c(_f)))
     # ── read ────────────────────────────────────────────────────────────────
@@ -4394,6 +4558,9 @@ def v_path(kw=None):
             per_routine[(sc, f)] += 1
             first = next(r for r in reads
                          if r[2] == sc and r[0] == f and _g(r) == gate)
+            _emit(section='read', routine=sc, file=f, line=first[1],
+                  sites=n, when=(gate or None),
+                  compiled=bool(compiled.get(f)))
             p('    %s %-28s %s:%-5d %2d site(s)%s'
               % (_c(f), sc, f, first[1], n,
                  ('   when: ' + _wrap(gate, 108)) if gate else ''))
@@ -4421,6 +4588,8 @@ def v_path(kw=None):
         for callee, line, ctx in hit[:6]:
             seg = [x.strip() for x in (ctx or '').split('|')
                    if kw.lower() in x.lower()]
+            _emit(section='calls', routine=sc, callee=callee, file=f, line=line,
+                  when=(' / '.join(seg) or None), compiled=bool(compiled.get(f)))
             p('    -> %-34s %s:%-5d  when: %s'
               % (callee, f, line, _wrap(' / '.join(seg), 96)))
         if len(hit) > 6:
@@ -4439,6 +4608,9 @@ def v_path(kw=None):
                 if key in seen:
                     continue
                 seen.add(key)
+                _emit(section='handed', routine=r[i_dummy], file=r[0],
+                      line=r[1], caller=r[2],
+                      compiled=bool(compiled.get(r[0])))
                 p('    %-30s <- %s:%d   (caller %s)'
                   % (r[i_dummy], r[0], r[1], r[2]))
                 if len(seen) == 6:
@@ -4486,7 +4658,31 @@ VERB_TABLES = {
 }
 
 def main(argv):
+    argv = list(argv)
+    # ── global switches (must be stripped before verb dispatch) ──────────────
+    # ★★ 2026-11-11: `--json`, `--compiled-only`, `--limit N` belong to every
+    # verb, so they are parsed here and removed from argv. A verb that then
+    # sees them would take them as its query (the old `param --all` bug).
+    for _sw in ('--json', '--compiled-only'):
+        if _sw in argv:
+            _FLAGS[_sw.lstrip('-').replace('-', '_')] = True
+            argv.remove(_sw)
+    for _a in list(argv):
+        if _a == '--limit' or _a.startswith('--limit='):
+            _v = _a.split('=', 1)[1] if '=' in _a else None
+            if _v is None:
+                _i = argv.index(_a)
+                _v = argv[_i + 1] if _i + 1 < len(argv) else None
+                if _v:
+                    argv.pop(_i + 1)
+            argv.remove(_a)
+            try:
+                _FLAGS['limit'] = int(_v)
+            except (TypeError, ValueError):
+                p('--limit needs an integer, e.g. --limit 6')
+                raise SystemExit(2)
     if len(argv) < 2 or argv[1] in ('-h', '--help', 'help'):
+        _FLAGS['verb'], _FLAGS['query'] = '', ''
         p(__doc__)
         # ★ The verb list above is hand-written; VERBS is not. They drifted
         # once already (`effective` was dispatchable but absent from --help,
@@ -4503,6 +4699,7 @@ def main(argv):
              ' -- MISSING FROM THIS LIST: ' + ', '.join(_missing)))
         return
     verb = argv[1]
+    _FLAGS['verb'], _FLAGS['query'] = verb, ' '.join(argv[2:])
     if verb not in VERBS:
         p(f'unknown verb {verb!r}. one of: ' + ', '.join(VERBS))
         # Exit non-zero: a typo in a script must fail loudly, not look like an
@@ -4510,7 +4707,7 @@ def main(argv):
         sys.exit(2)
     # Every answer says which build of the index produced it (see _index_stamp).
     # --quiet-stamp suppresses it for scripts that parse the output.
-    if '--quiet-stamp' not in argv:
+    if '--quiet-stamp' not in argv and not _FLAGS['json']:
         _index_stamp()
     argv = [a for a in argv if a != '--quiet-stamp']
     # ★★ Audit r16 WRONG: no verb had its own --help. `jq.py find --help`
@@ -4605,6 +4802,7 @@ def main(argv):
             _finish(v_dead(args[0] if args else None)); return
         _finish(VERBS[verb]()); return
     if verb == 'nml':
+        _FLAGS['nml_group_kw'] = args[1] if len(args) > 1 else ''
         _finish(v_nml(args[0] if args else None)); return
     if verb == 'changed':
         _finish(v_changed(args[0] if args else None)); return
@@ -4644,14 +4842,42 @@ def main(argv):
 
 if __name__ == '__main__':
     sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
+    # ★★ 2026-12-11 (agent feedback): on a cold disk the first query took 9 s
+    # and printed NOTHING for those 9 seconds -- the caller cannot tell "slow"
+    # from "hung". Say it is loading, on stderr so stdout stays parseable.
+    _t0 = time.time()
+    if '--quiet-stamp' not in sys.argv:
+        sys.stderr.write('jq.py: loading index ...\n')
+        sys.stderr.flush()
     # ★ `main` RETURNS the verdict for the generic path (True = not here,
     # INCOMPLETE = index cannot decide); the dedicated branches call sys.exit
     # themselves. The old `main(sys.argv)` threw that return value away, so the
     # new dispatcher-level INCOMPLETE guard printed exit-3 text and still exited
     # 0 -- exactly the "answered" lie it exists to prevent.
-    _res = main(sys.argv)
-    if _res is INCOMPLETE:
-        sys.exit(3)
-    if _res is True:
-        sys.exit(1)
-    sys.exit(0)
+    #
+    # ★★ 2026-12-11 (--json): the document must be emitted even when a verb
+    # exits non-zero ("not here" is a normal answer, exit 1), so the flush lives
+    # in `finally` and the exit code is mirrored both in the document and on
+    # the shell. One invocation = exactly one JSON document, never two.
+    _code = 0
+    _exc = None
+    try:
+        _res = main(sys.argv)
+        if _res is INCOMPLETE:
+            _code = 3
+        elif _res is True:
+            _code = 1
+    except SystemExit as _e:
+        _exc = _e
+        _code = _e.code if isinstance(_e.code, int) else 0
+    finally:
+        if _FLAGS['json']:
+            _json_out(_FLAGS.get('verb', ''),
+                      _FLAGS.get('query', ''), _code)
+    if _exc is not None:
+        raise _exc
+    _dt = time.time() - _t0
+    if _dt > 2.0 and '--quiet-stamp' not in sys.argv:
+        sys.stderr.write('jq.py: took %.1f s (cold disk / first open of the index)\n'
+                         % _dt)
+    sys.exit(_code)

@@ -50,10 +50,23 @@ for root, _, files in os.walk(SRC):
             # look like different declarations. Track the token's own line.
             buf = tail
             buf_lines = [start]
+            # ★★ 2026-12-11 (agent feedback): the FIRST key of every group was
+            # silently dropped. `namelist /in1/ central_density, Bt, R0, &`
+            # puts the group name AND the first key on the same physical line;
+            # splitting that raw line on commas yields the token
+            # "namelist /in1/ central_density", which fails the identifier
+            # regex and is skipped. Measured: 50 of 51 statements, 24 distinct
+            # keys lost (`tstep`, `nsub`, `central_density`, `uri`, ...) --
+            # `jq.py nml tstep` answered with only `tstep_n`.
+            # Fix: the first PHYSICAL line is parsed from the regex capture
+            # group (`tail`), which already has the `namelist /grp/` prefix
+            # removed; continuation lines are parsed as before.
+            pieces = {start: tail.split('!')[0]}
             while buf.rstrip().endswith('&') and i + 1 < len(lines):
                 i += 1
                 buf = buf.rstrip()[:-1] + ' ' + lines[i]
                 buf_lines.append(i + 1)
+                pieces[i + 1] = lines[i].split('!')[0]
             n_grp += 1
             # Map each comma-separated token to the physical line it sits on.
             # Split piece by piece (one piece = one physical line of the
@@ -61,7 +74,7 @@ for root, _, files in os.walk(SRC):
             # it is not printed on. A token split across a continuation is
             # rare in these files and not worth chasing.
             for pline in buf_lines:
-                piece = lines[pline - 1].split('!')[0]
+                piece = pieces[pline]
                 for tok in piece.split(','):
                     v = tok.strip().strip('&').strip().strip('!').strip()
                     if not v or '=' in v or not re.match(r'[A-Za-z_]\w*$', v, re.I):

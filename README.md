@@ -5,7 +5,7 @@ code **without reading 335k lines of Fortran**. Everything here is generated fro
 actual tree, not hand-written from memory; if a number here disagrees with the source,
 the source wins and this file is stale.
 
-Last built: **2026-12-10** (`build_version` = `v4-20261210-231535`, see
+Last built: **2026-12-11** (`build_version` = `v5-20261211-162010`, see
 `jq.py build --meta` for the live value). Refresh with **`.\rebuild.ps1`** (19
 numbered steps — 16 build stages, then the version stamp, the README sync that
 reads that stamp, and the regression gate, plus two post-checks. Do not hand-run
@@ -284,6 +284,44 @@ inflate `dPSI_open` to 41 sites, 10 of which were just the declaration.
 Scope is judged by the `only:` list, not by "this file imports the module" — a file
 that does `use phys_module, only: n_limiter, ...` cannot read `n_ext`. Sites in such
 files are reported separately as shadowed locals, never counted.
+
+---
+
+### Global switches (every verb, parsed by the dispatcher)
+
+Added 2026-12-11 for **agent callers** (the tool is consumed by LLM agents in
+other sessions, not read by a human at a terminal). They are stripped from argv
+before the verb sees its query, so `jq.py nml --compiled-only n_z` and
+`jq.py nml n_z --compiled-only` are the same call.
+
+| switch | effect | measured |
+|---|---|---|
+| `--compiled-only` | keep only rows whose file is in the ACTIVE MODEL's build — drops the other models' stale copies | `use neo` 96 → 26 sites, 24 → 10 routines; 6138 → 3656 chars |
+| `--limit N` | per-scope row cap (default 14); `use` prints at most N rows per scope | `use neo --limit 2` → 2 rows/scope |
+| `--json` | one JSON document on stdout instead of prose | 5 regression cases parse it |
+| `--quiet-stamp` | suppress the `index: …` line (unchanged, for machine parsing) | — |
+
+`--json` emits exactly one document per invocation — including when a verb
+exits non-zero, because "not here" is a normal answer:
+
+```json
+{ "tool": "jq.py",
+  "index": {"version": "...", "content_md5": "...", "built": "...",
+            "files": "...", "call_sites": "...", "active_model": "..."},
+  "verb": "nml", "query": "nsub",
+  "flags": {"compiled_only": false, "limit": null},
+  "exit": 0,
+  "rows": [ {"key": "nsub", "group": "vtk_params", "decl_file": "...", …} ],
+  "text": ["…the same lines the text mode would print…"] }
+```
+
+`rows` is structured for **nml / use / path / find** (the four verbs other
+sessions actually call). Every other verb answers through `text` only — that is
+a declared limitation, not a silent one. `exit` mirrors the shell status, so a
+wrapper that pipes through `jq` does not lose it.
+
+Progress notes (`loading index …`, and `took N s` when the first open is slow)
+go to **stderr**; stdout stays parseable.
 
 ---
 
@@ -734,7 +772,7 @@ the column to use instead: it records the `#if` stack at **every call site**
 inside `#ifdef USE_HDF5` can still be compiled out while `build_files.compiled = 1`,
 so the `build_*` tables are a necessary condition, not sufficient.
 
-### 6.1b Thirty-eight parser bugs this index had (all fixed 2026-12-09 / 12-10)
+### 6.1b Thirty-nine parser bugs this index had (all fixed 2026-12-09 / 12-10 / 12-11)
 
 An index is only worth what its parser catches, and a parser that silently skips a
 construct still produces a plausible database -- the damage does not show up in row
@@ -784,6 +822,7 @@ inspecting the DB itself.
 
 | 37 | **`strip_cont()` was defined and never called, and the shape of an array field was dropped** | `parse_decl` read `NAME_RE.group(3)` (the default value) but not `.group(2)` (the shape), and `parse_file` walked the raw lines instead of the joined ones | `real*8 :: Aspline(:,:)` was stored as a bare `real*8` -- an array field presented as a scalar, which is the worst kind of wrong for a code map. Measured before: 167 of ~228 array fields recognisable; after: 394. Also: a component whose declaration wrapped with `&` was dropped entirely, and every line number after it in that file drifted. First attempt at the join merged EVERY consecutive non-blank line (only 14 type bodies survived) because the loop tested `if buf:` instead of "does this line end with `&`" |
 | 38 | **the regression gate ran two-argument verbs with ONE argument** | `for c in CASES: verb, arg = c[0], c[1]` | every `chain` case was a 3-tuple, so the second name was silently dropped, `chain` printed its own usage line, and the gate counted that as a passing case -- the verb with the most complex signature was the one never actually exercised. Now `c[1:]` is passed through, and a `USAGE_CASES` table pins exit 2 for malformed calls |
+| 39 | **the FIRST key of every `namelist /grp/ ...` statement was dropped** | the statement line was re-split into continuation pieces and the piece preceding the first comma -- the one that holds the head key -- was never appended back, so only keys after a `&` or a later comma survived | measured on the 51 statements: 50 lost their head key and **24 key names vanished entirely** -- and they were the frequently-asked ones: `tstep` (`initialise_parameters.f90:22`), `nsub` (`jorek2vtk.f90:169`), `central_density`, `n_turns`, `n_pixels_hor`, `filename`, `no_zero`, `psi_theta`. The failure *looked* like knowledge, not absence: `nml nsub` answered `nsubstep_particles`, `nml tstep` answered `tstep_n` -- i.e. a near-miss spelling returned as if it were the only option. Fixed in `build/extract_nml_vars.py` by keeping the regex capture group `tail` (the text after `namelist /grp/`) as `pieces[start]` while continuations still read from their own physical lines; group count (51) and variable count (8040, 808 distinct names) are unchanged, so the fix added keys rather than rewriting rows |
 
 
 **Exit codes are a contract.** `0` = answered (including a partial answer with a caveat), `1` = the thing you asked about is **not in this tree** (`find`/`nml`/`knife`/`effective`/`build` miss), `2` = a **usage error** (unknown verb, or a two-argument verb given one argument — a typo in a script must fail loudly, and "you called it wrong" must not look like "it does not exist"), `3` = **the index cannot decide** (the tables it needs are missing or stale, e.g. `build` before `extract_build.py` ran). A script must treat `3` as "rebuild, then ask again", never as "absent". Verbs that legitimately answer "nothing recorded" — `use` on a key with no sites, `hot` on an empty tree — exit 0 and say so in the text, because the absence is the answer. A CI step may rely on this.
@@ -1059,7 +1098,7 @@ under-reports badly — use `jq.py file mod_particle_wall_interaction` instead.
 `python build/sync_readme_numbers.py`.** Do not edit them by hand -- if a
 count changes, re-run that script (`sync_readme_numbers.py --check` fails
 when this block is out of date). Authority for the index
-itself is the banner that `jq.py` prints: `index: v4-20261210-231535  2f60dc10  built 2026-12-10 23:15:35  files=758 call_sites=20919`.
+itself is the banner that `jq.py` prints: `index: v5-20261211-162010  65807995  built 2026-12-11 16:20:10  files=758 call_sites=20919`.
 
 | | |
 |---|---|
@@ -1071,8 +1110,8 @@ itself is the banner that `jq.py` prints: `index: v4-20261210-231535  2f60dc10  
 | call sites | **20,919** → 15,421 resolved, 5,498 unresolved |
 | call sites under a `#if` (of which negated) | 3,740 (577) |
 | `var_uses` rows / in scope / under a gate | 231,354 / 126,077 / 43,637 |
-| namelist declarations / distinct keys | **7,990** / 786 |
-|   of which in `&in1` | 7,830 |
+| namelist declarations / distinct keys | **8,040** / 808 |
+|   of which in `&in1` | 7,852 |
 | `parameter` constants (all kinds) | **2,392** |
 | derived-type components | **1,536** rows = 1,274 `field` + 262 `binding` (type-bound procedures), owned by **175** type names (154 of them declare fields; the other 21 carry only bindings) |
 |   of which `field` rows declared as arrays (`dimension(...)`) | **394** |

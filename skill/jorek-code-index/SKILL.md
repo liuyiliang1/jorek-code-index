@@ -25,7 +25,7 @@ python K:\JOREK_code_data\jq.py build --meta
 
 | 字段 | 含义 | 该怎么做 |
 |---|---|---|
-| `build_version` | 索引戳（如 `v4-20261210-231535`） | 报答案时带上，别人能复核 |
+| `build_version` | 索引戳（如 `v5-20261211-162010`） | 报答案时带上，别人能复核 |
 | `source/` 快照 | 当前索引对应 `JOREK_sputoff_02e54861`（`02e548613`） | **若用户当前工作树比它新**（`git rev-parse HEAD` 不同），先说"索引是 <旧 sha> 的"，再决定是否刷新 |
 | `active_model` | 通常 `model600` | 所有 `[NOT compiled]` / C-D 标记都相对这个 MODEL |
 
@@ -104,12 +104,28 @@ knife <keyword>
 | `(interface)` / `(subroutine)` / `(function)` / `(type)` | 这个定义是哪一类；`interface` 是泛型接口，**不是**实现 |
 | `[+N other definition(s)]` | 同名还有 N 个定义（别的 model、data_extractor 里的死副本等） |
 | `[NOT compiled]` / `C` / `D` | 该文件是否在 `active_model` 的编译集里；`D` = dead |
+| `[STANDALONE -- separate executable, NOT jorek_model]` | 同名键的**另一份完整程序**（`util/`、`tools/` 下的独立可执行）里的声明，语义常与模型键不同 —— 必须当成"同名不同物"，不能合并解释 |
 | `%binding(...)` | 类型绑定过程调用，调用文本里不出现例程名 |
 | `unresolved` / `external` | 没解析到树内定义 / 树外（BLAS、MPI 等） |
 | `--- hmm, no hits` | 没找到；换 `comp` / `use` / `find` 再试，或用 `search` |
 
 **★ 最容易错的一条：fan-in 是 name 级还是行级。** `hot` 与 `who` 按名字聚合（`interp_RZ` = 接口 420），
 但 FACTS/导出卡按符号**行**统计（实现体 12）。引用数字前先看输出头写的是哪种口径。
+
+---
+
+## 3b. 机器调用（给 agent 用）：四个全局开关
+
+我是被 agent 调用的，不是人在终端读的。**输出长度就是 token**，所以默认带这两个：
+
+| 开关 | 什么时候加 | 效果（实测） |
+|---|---|---|
+| `--json` | 任何要用脚本/自己解析结果的场合 | 恰好一份 JSON：`{tool, index{version,content_md5,built,active_model}, verb, query, flags, exit, rows, text}`。`rows` 只有 **nml / use / path / find** 四个 verb 结构化，其余只给 `text`（这是声明的边界，不是缺陷）。miss 也出 JSON，`exit` 一并给 |
+| `--compiled-only` | 只要 `model600` 真正跑的那份 | 砍掉其它 model 副本：`use neo` 96→26 sites、24→10 routines、6138→3656 chars |
+| `--limit N` | 每个 scope 只想看前几条 | 默认每 scope 14 行 |
+| `--quiet-stamp` | 管道解析，不想让首行 `index: …` 干扰 | 关掉版本戳行（**但正常看结果时别关**，见下） |
+
+**两个必守**：① 第一行 `index: v5-<时间>  <content_md5>` 是"你拿到的是哪一代库"的唯一凭证 —— 对不上就说明库被动过没重打（`build/stamp_index.py`），此时所有数字都可能过时；② `loading index ...` 与 `took N s` 走 **stderr**，stdout 永远是纯结果，可以放心接 `jq`。
 
 ---
 
@@ -154,7 +170,7 @@ cd K:\JOREK_code_data
 ```
 
 - `rebuild.ps1` 的顺序**不能乱**：16 个 build 阶段 → `stamp_index.py` → `sync_readme_numbers.py` → 回归门 → 两个 postcheck。
-- 三个门：`POSTCHECK OK` / `41-41 cases` / `README prose & lists in sync`；红一个就停下看日志（`tmp\_rebuild_r*.log`）。
+- 三个门：`POSTCHECK OK`（含 stamp 校验）/ `45/45 cases (20 of 20 verbs)` / `README prose & lists in sync`；红一个就停下看日志（`tmp\_rebuild_r*.log`）。
 - 换快照的三个已知坑（都已在脚本里处理，别再手改回去）：
   ① 门里的期望值必须从产物头行读（`CHG_EXPECT ← ===COUNT`、`export_cards` 的 `N indexed of M`）；
   ② 目录名不能用短 sha 拼（长度不固定），用前缀匹配 + `isdir`；

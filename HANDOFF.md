@@ -42,15 +42,16 @@ python jq.py effective z_end    # 冒烟测试：应看到 21 个站点、19 COM
 | 源码树（只读） | `K:\JOREK_code_data\source\JOREK_sputoff_02e54861\` | `feature/sputtering_official_lyl` @ `02e548613` |
 | 构建脚本 | `K:\JOREK_code_data\build\*.py` | 16 个阶段 + `sync_readme_numbers.py` |
 | 一键重建 | `K:\JOREK_code_data\rebuild.ps1` | 19 步；**禁止手按任意顺序单跑构建脚本**（见 README §7） |
-| 回归门 | `K:\JOREK_code_data\build\regress_all.py` | 41 例覆盖 19 个 verb；每步改完必须全绿 |
-| 最新重建日志 | `K:\JOREK_code_data\tmp\_rebuild_r16.log` | 339 行；19 步里第 19 步因 README prose 数字先红，修完后手跑 41/41 + POSTCHECK OK（见 §10.10） |
+| 回归门 | `K:\JOREK_code_data\build\regress_all.py` | **45 例覆盖 20 个 verb**；每步改完必须全绿 |
+| 最新重建日志 | `K:\JOREK_code_data\tmp\_rebuild_r16.log` | 339 行；19 步里第 19 步因 README prose 数字先红，修完后手跑 41/41 + POSTCHECK OK（见 §10.10）。**下一轮起门槛是 45/45**（§10.14 把回归加到 45 例） |
 | 历史探针 | `K:\JOREK_code_data\tmp\`（123 个 `*.py`）+ `build\old_probes_*/`（294 个） | 一次性脚本，是各轮审计的证据，**别删** |
 
-**当前版本戳**（实测）：`build_version = v4-20261210-231535`，`index_content_md5 = 2f60dc10…`，
-`build 2026-12-10 23:15:35`，`files=758 call_sites=20919`。
+**当前版本戳**（实测）：`build_version = v5-20261211-162010`，`index_content_md5 = 65807995…`，
+`build 2026-12-11 16:20:10`，`files=758 call_sites=20919`。★ 戳与行内容对不上 ⇒ `build/stamp_index.py`
+没跑（§10.14 已把这条接进 `postcheck.py`，会直接 FAIL）。
 
 **规模**（实测自 DB）：758 文件 / 337,843 行 Fortran / 449 模块 / 3,900 符号 / 20,919 call site
-（15,316 解析到 file:line，3,870 外部库，1,179 未解析）/ 230,433 var_uses / 7,948 namelist 声明 / 784 key /
+（15,316 解析到 file:line，3,870 外部库，1,179 未解析）/ 230,433 var_uses / 8,040 namelist 声明 / 808 key /
 2,389 `parameter` 常量 / 1,536 组件行（1,274 field + 262 binding）/ 175 个派生类型。
 
 ---
@@ -428,5 +429,47 @@ handed to (dummy argument of):            ← 只有 `path central_density` 这�
 **验证**：`use n_leg_mid_1` 现首行 `read in from the namelist: models/model600/initialise_parameters.f90:262 read(<unit>,in1)`（另 :265 `read(5,in1)`）；`path use_zkperp_times_density` 5 个门分行 + 两条 `[namelist read]`；`effective heatsource` → `VERDICT: LIVE (MODEL600)`。
 
 **回归**：新增 `CONTENT_CASES`（字符串钉死 5 条：`when: NOT (with_TiTe)` / `[namelist read]` / `read in from the namelist` / `VERDICT: LIVE (MODEL600)` / `[INFERRED from the tree]`），hit 表 +3 ⇒ **45/45 cases，20/20 verbs**；门全绿。
+
+
+## §10.14 按「另一会话的 agent 实测反馈」改造 jq.py（2026-12-11 15:40–16:20）
+
+用户 m03403：**「就是根据反馈，改进一下。毕竟，我只需要让 agent 调用，我本人是不会调用这个的。所以 ai 的反馈挺重要的」**
+⇒ 这条把验收口径钉死了：**jq.py 的用户是另一些会话里的 agent，不是终端前的人**。判据因此从"信息全不全"变成三件事：**输出多长（token 预算）、能不能机读、常见键查不到时会不会假装没有**。
+
+反馈原文（m03388，另一会话实查 neoclassical 后写的）给了 **4 处卡点 + 1 个小毛病 + 3 个最想要的**，逐条处理如下（每行都带改前/改后）：
+
+| # | 反馈原话（压缩） | 根因（我自己查出来的，比反馈深一层） | 改后实测 |
+|---|---|---|---|
+| 1 | 冷启动 9.0 s 才出字，版本号要到查询结束才打 ⇒ 首次查询看着像卡死 | 版本戳在查询末尾才拼 | `loading index ...` 首行进 **stderr**、查询结束若 >2 s 再打 `took N s`；`--quiet-stamp` 可关 |
+| 2 | `nml central_density` 完全没提 `util/neoclass_program/neoclassical_program.f90:48` 的另一个 `/in1/ central_density`（语义还不同） | **不是"util 没进索引"，是 README bug 39**：`namelist /grp/` 语句的**首个物理行的头键在重组续行片段时被丢掉** —— 51 条语句里 50 条丢头键、24 个键名整个消失，正好都是最常问的（`tstep` `nsub` `central_density` `n_turns` `n_pixels_hor` `filename` `no_zero` `psi_theta`）。表现是**像知识一样的假答案**：`nml nsub` 只回 `nsubstep_particles`、`nml tstep` 只回 `tstep_n` | `nml central_density` 现 21 decl：`1 compiled [C] · 1 STANDALONE · 19 other-MODEL/dead`，并打 `also : &in1 util/neoclass_program/...:48 [STANDALONE -- separate executable, NOT jorek_model]`；`nml nsub` 2 键、`nml tstep` 出现 `tstep &in1 21 decl(s) e.g. initialise_parameters.f90:22`。组数 51、变量 8040、distinct 808 不变 ⇒ **是补键不是重写行** |
+| 3 | `use` 与 `path` 信息密度不对称：`path` 有 "94 sites / 9 compiled"，`use` 只有平铺 121 行 | 汇总行和过滤开关都缺 | `use neo` 第 2 行起：`= 24 routine(s) / 24 file(s); 10 compiled [C], 68 other-MODEL copy`；`--compiled-only` ⇒ 96 → **26 sites / 10 routines**、`0 other-MODEL copy`；`--limit N` 每 scope 截断 |
+| 4 | 没有机器可读输出；12 KB 里只要 2 KB（file+line+when） | 20 个 verb 只有 `--meta`/`--live` | `--json` 一次调用**恰好一个 JSON**：`{tool, index{version,content_md5,built,active_model}, verb, query, flags, exit, rows, text}`。`rows` 结构化覆盖 **nml / use / path / find**（agent 真正常调的四条），其余 verb 只给 `text` 并**声明**这是已知边界。`exit` 同时进 JSON 和 shell 状态；miss 也输出 JSON（"不在这里"是正常答案） |
+| 5 | 小毛病：`VALUES :` 无校验时打 3 行套话，5 个键 15 行≈输出 1/3 | — | 压成一行 `VALUES : unchecked (real; integer; logical; ...)` |
+| 想 1 | `util/` `tools/` 独立程序 namelist 进索引并标 standalone | 键其实在库里，是 bug 39 让它没露出来 | 已（见表第 2 行）；`nml` 每键一行计数 `N decl(s) · K compiled [C] · S STANDALONE · M other-MODEL/dead` |
+| 想 2 | `--compiled-only` / `--limit N` / `--json` | — | 全上，见第 3、4 行 |
+| 想 3 | 冷启动提示（或常驻缓存） | — | 提示已上；**常驻缓冲没做**（会给"索引更新了但守护进程还拿旧库"的新故障模式，agent 侧最难发现，收益不值） |
+
+**没做的两项及理由（写给下一个会话，别再当待办捡起来）**
+- **verb 别名**（`who`↔`callers` 之类）：`regress_all.py` 的 45 case 与 usage 错误文案都是按 verb 名钉死的，加别名会让 `--help` 的 "20 verbs dispatchable, 20 listed" 锚点失效，收益远小于门禁成本。
+- **`--help` 的机器可读 schema**：`--json` 的 `rows` 字段表已进 README；再维护一层 CLI schema 属重复真源。
+
+**顺带修掉一个门禁漏洞（这条比上面几条更重要）**：`postcheck.py` 只查表、**从不校验版本戳**。这次我只重跑了 `extract_nml_vars.py`（没跑 `stamp_index.py`），DB 多出 11 行、`index_content_md5` 变了，而 **POSTCHECK 照样打 OK**；`jq.py` 只把它当警告。⇒ `postcheck.py` 现在调用 `build/verify_stamp.py`，不一致就 `POSTCHECK FAILED`。实测它确实先抓住了这次未重打的库（`stamped 2f60dc10 / actual 65807995`），重打后转 OK。
+
+**版本戳**：`v4-20261210-231535` → **`v5-20261211-162010`**（`stamp_index.py` 常量一并改 `v5-`，好让 agent 一眼看出拿到的是哪一代）。
+
+**验证（全绿）**
+```
+POSTCHECK OK                       (含新加的 stamp 校验段)
+45/45 cases produced output (20 of 20 verbs covered)
+13 miss case(s) refused with exit 1
+5 --json case(s) parsed; --compiled-only cut use 6138 -> 3656 chars
+9 content pin(s) matched
+README numeric block / prose / ranked lists in sync
+```
+新增回归钉子 4 条（`nml nsub` 现 `&vtk_params`、`nml tstep` 现 `tstep`、`nml central_density` 现 `[STANDALONE -- separate executable`、`use neo` 现 `compiled [C]`）+ JSON 5 case + `--compiled-only` 字符数严格下降断言。
+
+**给下一个会话的读法**：拿到库先看 `jq.py <verb>` 第一行 `index: v5-…` 的版本号与 `content_md5`；对不上就是库被动过没重打，跑 `build/stamp_index.py`。agent 侧调用优先 `--json --compiled-only`，四个结构化 verb 之外别指望 `rows`。
+
+**执行备忘**（逐项勾选式，中断回来照着续）：`build/v5_plan_20261211.md`。
 
 

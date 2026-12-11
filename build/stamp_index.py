@@ -102,7 +102,7 @@ def main():
         'index_content_md5': content_md5,
         'index_bytes': str(os.path.getsize(DB)),
         'index_built': time.strftime('%Y-%m-%d %H:%M:%S'),
-        'build_version': 'v4-%s' % time.strftime('%Y%m%d-%H%M%S'),
+        'build_version': 'v5-%s' % time.strftime('%Y%m%d-%H%M%S'),
     }
     meta.update({k: str(v) for k, v in counts.items()})
 

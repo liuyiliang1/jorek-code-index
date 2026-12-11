@@ -161,5 +161,22 @@ else:
     print('FAIL build/_q_pipeline_audit.py is missing -- README bug 30 cites it')
     ok = False
 
+# --- the stamp must still match the rows --------------------------------------
+# 2026-12-11: a partial table rebuild (extract_nml_vars.py alone) left the DB with
+# 11 new rows and a STALE stamp, and this gate still said POSTCHECK OK. `jq.py`
+# only warns in that case, so an agent reading `--json` would never see it. Run
+# the verifier instead of trusting the presence of build_meta.
+_st = os.path.join(ROOT, 'build', 'verify_stamp.py')
+if os.path.exists(_st):
+    _r = subprocess.run([sys.executable, _st], capture_output=True, text=True)
+    for _l in _r.stdout.strip().splitlines()[:6]:
+        print('  %s' % _l)
+    if _r.returncode != 0:
+        print('FAIL the index was modified after it was stamped -- re-run '
+              'build/stamp_index.py (last step of rebuild.ps1)'); ok = False
+else:
+    print('FAIL build/verify_stamp.py is missing -- README bug 32 cites it')
+    ok = False
+
 print('POSTCHECK', 'OK' if ok else 'FAILED')
 sys.exit(0 if ok else 1)

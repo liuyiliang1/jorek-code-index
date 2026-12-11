@@ -117,7 +117,30 @@ CONTENT_CASES = [
     ('effective', 'heatsource', 'VERDICT: LIVE (MODEL600)'),
     # `build --meta` must not let an inferred model look like a read one.
     ('build', '--meta', '[INFERRED from the tree]'),
+    # ★★ 2026-11-11 (agent feedback): the namelist parser dropped the FIRST key
+    # of every group (50 of 51 statements, 24 keys) because the first token on
+    # `namelist /in1/ tstep, tstep_n, ...` was "namelist /in1/ tstep". `nsub`
+    # and `tstep` are exactly two keys that existed only as the first key.
+    ('nml', 'nsub', '&vtk_params'),
+    ('nml', 'tstep', 'tstep'),
+    # A standalone program's own declaration must be flagged, not silently
+    # merged with the model's key of the same name.
+    ('nml', 'central_density', '[STANDALONE -- separate executable'),
+    # `use` now carries an orientation header (it had none while `path` had one).
+    ('use', 'neo', 'compiled [C]'),
 ]
+
+# ★★ 2026-11-11: `--json` is a contract of its own -- one parseable document,
+# exit code mirrored inside it, and the global switches must not be eaten as a
+# verb's query. Pin all three; text assertions cannot see any of them.
+JSON_CASES = [
+    ('nml', 'nsub', True),        # rows expected
+    ('use', 'neo', True),
+    ('path', 'grid_to_wall', True),
+    ('find', 'interp_RZ', True),
+    ('param', 'n_wall_blocks', False),   # text-only fallback is legal
+]
+COMPILED_ONLY_CASE = ('use', 'neo')
 
 # ★ Cases where the CALL is malformed, not the query. These must exit 2 -- a
 # distinct code from 1, because "you called it wrong" and "the thing does not
@@ -210,6 +233,45 @@ def main():
             bad.append((verb, arg, 'MISSING %r' % want,
                         (r.stdout or '').strip().split('\n')[-1][:110]))
 
+    # ★★ 2026-11-11: `--json` contract. Three things a text assertion cannot
+    # see: (1) stdout is ONE parseable document, (2) the exit code is mirrored
+    # INSIDE it (a `| jq` wrapper loses the shell status), (3) the global
+    # switch is not swallowed as the verb's query (`jq.py --json nml x` used to
+    # be indistinguishable from `jq.py nml --json`).
+    import json as _json
+    for verb, arg, want_rows in JSON_CASES:
+        r = subprocess.run([PY, '-X', 'utf8', JQ, '--json', verb, arg],
+                           capture_output=True, text=True, encoding='utf-8')
+        try:
+            doc = _json.loads(r.stdout or '')
+        except Exception as e:          # noqa: BLE001 - report, do not crash
+            bad.append((verb, arg, 'JSON UNPARSABLE', str(e)[:110]))
+            continue
+        if doc.get('verb') != verb or doc.get('query') != arg:
+            bad.append((verb, arg, 'JSON WRONG VERB/QUERY',
+                        '%r / %r' % (doc.get('verb'), doc.get('query')))
+            )
+            continue
+        if doc.get('exit') != r.returncode:
+            bad.append((verb, arg, 'JSON EXIT != SHELL EXIT',
+                        'doc %r shell %r' % (doc.get('exit'), r.returncode)))
+        if want_rows and not doc.get('rows'):
+            bad.append((verb, arg, 'JSON ROWS EMPTY', ''))
+    # --compiled-only must actually ANSWER less, and say what it dropped.
+    verb, arg = COMPILED_ONLY_CASE
+    _co_verb = verb
+    _full = subprocess.run([PY, '-X', 'utf8', JQ, verb, arg],
+                           capture_output=True, text=True, encoding='utf-8')
+    _only = subprocess.run([PY, '-X', 'utf8', JQ, verb, arg, '--compiled-only'],
+                           capture_output=True, text=True, encoding='utf-8')
+    if '[--compiled-only]' not in (_only.stdout or ''):
+        bad.append((verb, arg, 'COMPILED-ONLY NOT ANNOUNCED', ''))
+    if ('other MODEL copy -- not compiled' in (_only.stdout or '')):
+        bad.append((verb, arg, 'COMPILED-ONLY STILL PRINTS DEAD COPIES', ''))
+    if len(_only.stdout or '') >= len(_full.stdout or ''):
+        bad.append((verb, arg, 'COMPILED-ONLY DID NOT CUT ANYTHING',
+                    '%d -> %d chars' % (len(_full.stdout), len(_only.stdout))))
+
     # ★ Usage errors are their own contract: exit 2, never 0 and never 1.
     for c in USAGE_CASES:
         verb, arg = c[0], c[1]
@@ -252,6 +314,9 @@ def main():
           f'({_verbs} of {len(VERB_LIST)} verbs covered)')
     print(f'{len(MISS_CASES)} miss case(s) refused with exit 1')
     print(f'{len(NOARG_CASES)} bare-invocation case(s) honoured their exit code')
+    print(f'{len(JSON_CASES)} --json case(s) parsed; --compiled-only cut '
+          f'{_co_verb} {len(_full.stdout)} -> {len(_only.stdout)} chars')
+    print(f'{len(CONTENT_CASES)} content pin(s) matched')
     if bad:
         print('\nFAILURES:')
         for v, a, k, d in bad:
