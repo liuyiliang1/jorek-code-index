@@ -128,6 +128,13 @@ CONTENT_CASES = [
     ('nml', 'central_density', '[STANDALONE -- separate executable'),
     # `use` now carries an orientation header (it had none while `path` had one).
     ('use', 'neo', 'compiled [C]'),
+    # ★★ 2026-12-12 (subagent audit, tauIC): `find tauIC` said "no definition"
+    # and exited 1 about a variable that IS declared -- the namelist branch
+    # printed a hint but fell through to `return True`. A namelist key is a
+    # module variable, so `find` must answer WHERE, name the active MODEL's
+    # copy (not model002's dead one), and exit 0.
+    ('find', 'tauIC', 'BUT it IS a NAMELIST KEY'),
+    ('find', 'tauIC', 'models/model600/initialise_parameters.f90:87'),
 ]
 
 # ★★ 2026-11-11: `--json` is a contract of its own -- one parseable document,
@@ -257,6 +264,41 @@ def main():
                         'doc %r shell %r' % (doc.get('exit'), r.returncode)))
         if want_rows and not doc.get('rows'):
             bad.append((verb, arg, 'JSON ROWS EMPTY', ''))
+    # ★★ 2026-12-12 (subagent audit, tauIC): `rows` is capped PER SCOPE by
+    # --limit (default 14) and the cap was invisible in JSON -- `use tauIC
+    # --json` returned 99 rows for a key with 794 sites, so an agent that
+    # counted rows under-reported 8x with no way to notice. `total` is the
+    # uncapped count, `truncated` says whether rows is a subset. Pin both, and
+    # pin that a verb with no cap reports truncated=false (not null/absent).
+    for _v, _a in (('use', 'tauIC'), ('nml', 'nsub')):
+        _r = subprocess.run([PY, '-X', 'utf8', JQ, '--json', _v, _a],
+                            capture_output=True, text=True, encoding='utf-8')
+        try:
+            _d = _json.loads(_r.stdout or '')
+        except Exception:
+            continue                       # already reported by the loop above
+        _tot, _rows = _d.get('total'), (_d.get('rows') or [])
+        if _tot is None:
+            if _d.get('truncated') is not False:
+                bad.append((_v, _a, 'JSON truncated must be false when total is null',
+                            repr(_d.get('truncated'))))
+        else:
+            if _tot < len(_rows):
+                bad.append((_v, _a, 'JSON total < rows', '%r < %d' % (_tot, len(_rows))))
+            if bool(_d.get('truncated')) != (_tot > len(_rows)):
+                bad.append((_v, _a, 'JSON truncated disagrees with total/rows',
+                            'total %r rows %d truncated %r'
+                            % (_tot, len(_rows), _d.get('truncated'))))
+    _r = subprocess.run([PY, '-X', 'utf8', JQ, '--json', 'use', 'tauIC'],
+                        capture_output=True, text=True, encoding='utf-8')
+    try:
+        _d = _json.loads(_r.stdout or '')
+        if not (_d.get('total') or 0) > len(_d.get('rows') or []):
+            bad.append(('use', 'tauIC', 'JSON total must exceed the capped rows',
+                        'total %r rows %d'
+                        % (_d.get('total'), len(_d.get('rows') or []))))
+    except Exception:
+        pass
     # --compiled-only must actually ANSWER less, and say what it dropped.
     verb, arg = COMPILED_ONLY_CASE
     _co_verb = verb

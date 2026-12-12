@@ -472,4 +472,33 @@ README numeric block / prose / ranked lists in sync
 
 **执行备忘**（逐项勾选式，中断回来照着续）：`build/v5_plan_20261211.md`。
 
+## §10.15 tauIC 审计：索引准不准，以及被查出来的五处（2026-12-12 21:25–21:53）
+
+**触发**：用户 m04102「建造一个子agent，检查 tauIC 这个参数，使用 index 先查一遍，然后去源代码全文搜索一遍，对比，看看。以此审查目前 index 准不准」。
+做法 = 子 agent `tauic-audit` 只读审计 + 我另做一套**不依赖它**的独立对账，两边结论再合并。
+
+**源码侧基准（我算的，可复现）**：case-insensitive 全文扫 `source/JOREK_sputoff_02e54861` → 1055 行 / 64 文件 / 1065 次出现；整词 `\btauic\b` 且剥掉 `!` 注释后，索引 794 个站点**逐个回读源码行，0 个指错**；反向有 29 行整词 tauIC 没收录，逐条分类后**没有一条是消费行**（声明 `models/phys_module.f90:40`、`use ... only:` 清单、namelist 声明续行、字符串字面量 `communication/eqdsk2jorek.f90:718` / `core/mod_startup_teardown.f90:368-369`）。
+索引侧同刻：`nml tauIC` = 2 键（`tauic` 21 decls / 1 compiled @ `models/model600/initialise_parameters.f90:87`，`tauic_araz_on` 4 decls / 0 compiled），meaning `models/phys_module.f90:40`，default `0.d0` @ `models/preset_parameters.f90:527`，used 794；`use tauIC` = 4 assign + 790 read，43 文件，10 compiled 文件，118 compiled site + 676 other-MODEL，读在 `model600/initialise_parameters.f90:262 read(42,in1)` 与 `:265 read(5,in1)`；`path tauIC` = set 6 / read 790，`calls from initial_conditions -> Poisson` when `tauIC .ne. 0.d0`。
+
+**子 agent 的 8 项对照**：声明 / 默认值 / 794 消费点 / 行号 / 门控与源码零偏差；`find tauIC` 报 exit 1「no definition」、`comp tauIC` 同样退出 1；`effective tauIC` 把 17 个独立可执行程序的站点混进「every site is in this build」；`nml` 的「no validation anywhere」被 `models/model501/initialise_parameters.f90:263-265` 清零反例推翻；`use` 把两条互斥读并列；只索引 `.f90`（60+ 个 namelist 输入文件不在库内）；`tau_IC` 重命名后下游 60+ 行不追。总评「基本可信，问题集中在符号检索与编译/校验口径」。
+
+**我另发现第 5 条（比上面几条更要紧）**：`--json` 的 `rows` 被 `--limit` 按 scope 截断且**没有任何提示** —— `use tauIC --json` 默认只回 99 行（真实 794），`--limit 50` 回 243 行。agent 拿 `len(rows)` 当总数会少报 8 倍。
+
+**五处修正（都在 `jq.py`，逐条实测）**
+1. JSON 信封加 `total`（未截断命中数）/ `truncated`（`total > len(rows)`）：新增全局 `_JSON_TOTAL`，`v_use` 在 `for row in r:` 之前 `global _JSON_TOTAL; _JSON_TOTAL = len(r)`。⇒ `use tauIC --json` = rows 99 / total 794 / truncated true。
+2. `_no_def` 的 namelist 分支不再落空：打印 `BUT it IS a NAMELIST KEY (&in1) -- a module variable, not a procedure:` + 活动 MODEL 声明行 `models/model600/initialise_parameters.f90:87   [active MODEL]` + 声明计数，`return False`（exit 0）；`find zzzznope` 仍 exit 1。
+3. `effective` 的 `LIVE (MODEL…)` 分支补一行 `-- but 17 of the 118 compiled site(s) belong to separate executable(s): jorek2vtk(6), jorek2vtk_GaussVortTerms(11)` + 「namelist 只影响 jorek_model600」。
+4. `nml` 的 VALUES 行补 `; 2 other-MODEL copy(ies) OVERWRITE it at start-up (e.g. models/model501/initialise_parameters.f90:264)`。
+5. `use` 的 namelist 读段补 `(two adjacent reads = the if/else arms of ONE read: a file or stdin -- only one runs)`。
+
+**回归/文档**：`build/regress_all.py` +2 CONTENT_CASES（`BUT it IS a NAMELIST KEY`、`models/model600/initialise_parameters.f90:87`）+ JSON 不变式（`total`/`truncated` 与 `len(rows)` 自洽、`use tauIC` 的 total > rows）；README 的 JSON 示例换 `use tauIC` 并加说明段、§6.1c 表加「namelist key / module variable」行、散文 `42 → 45 verb×argument cases`；`build/check_readme_prose.py` 新增「从 `regress_all.py` 的 CASES 表 ast 解析条数，比对 README 散文」一条（阴性对照：把 README 改成 42 ⇒ `regress_all CASES count: README says 42, DB says 45`，exit 1）。
+**门**：`45/45 cases (20 of 20 verbs)` / 13 miss / 20 bare / 5 JSON / 11 content pins / numeric+prose+lists in sync / all verbs OK。
+**技能卡**：`skill/jorek-code-index/SKILL.md` 与 `C:\Users\dell\.dsh\skills\jorek-code-index\SKILL.md` 同步（find 行加「namelist 键别当没有」、`--json` 行加 total/truncated 警告），两份 md5 `B093B6B0972CBE322B3B02C6B78CE465`、13,195 B。
+
+**这一轮确认的边界（不是缺陷，别再当 bug 追）**：① 索引只收 `.f90`，60+ 个 namelist 输入文件在库外（要查输入文件得自己 grep `source/` 或看 `JOREK_namelist`）；② 独立可执行程序（`jorek2vtk` 等）的站点仍算在 compiled 里，但抬头已点名，判"改了生效没"请看 `effective` 的那行 caveat；③ `tau_IC` 这类"变量改名"不产生调用边，要查改名后的传播得用 `search` 或手工 grep。
+
+**一次性探针**（`tmp/`，可归档）：`_audit_tauic.py`、`_audit_tauic2.py`（双向对账）、`_probe_schema.py`、`_probe_prog.py`、`_negtest_prose.py`、`_tauic_sites.json`。
+**踩坑**：PowerShell `>` 写 UTF-16（首字节 0xFF）⇒ python 读要 `utf-8-sig` 或改用 `Out-File -Encoding utf8`；`python -c` 里带 SQL 双引号会被 PS 5.1 撕碎 ⇒ 写成 `.py` 跑。
+
+
 

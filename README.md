@@ -308,10 +308,12 @@ exits non-zero, because "not here" is a normal answer:
 { "tool": "jq.py",
   "index": {"version": "...", "content_md5": "...", "built": "...",
             "files": "...", "call_sites": "...", "active_model": "..."},
-  "verb": "nml", "query": "nsub",
+  "verb": "use", "query": "tauIC",
   "flags": {"compiled_only": false, "limit": null},
   "exit": 0,
-  "rows": [ {"key": "nsub", "group": "vtk_params", "decl_file": "...", …} ],
+  "total": 794,
+  "truncated": true,
+  "rows": [ {"file": "models/model600/mod_elt_matrix_fft.f90", "line": 279, …} ],
   "text": ["…the same lines the text mode would print…"] }
 ```
 
@@ -319,6 +321,14 @@ exits non-zero, because "not here" is a normal answer:
 sessions actually call). Every other verb answers through `text` only — that is
 a declared limitation, not a silent one. `exit` mirrors the shell status, so a
 wrapper that pipes through `jq` does not lose it.
+
+**`total` / `truncated` — read them before counting rows.** `rows` is capped
+**per scope** by `--limit` (default 14), and the cap used to be invisible in
+JSON: `use tauIC --json` returned **99 rows for a key with 794 sites**, so an
+agent that did `len(doc["rows"])` under-reported 8× with no way to notice
+(2026-12-12 subagent audit). `total` is the uncapped match count; `truncated`
+is `total > len(rows)`. When `total` is `null` the verb has no cap. Raise
+`--limit` to get more rows — the count never lies about how many exist.
 
 Progress notes (`loading index …`, and `took N s` when the first open is slow)
 go to **stderr**; stdout stays parseable.
@@ -854,7 +864,7 @@ exist, `locals_vars` must be populated, and `plots/ppplib.f` must contribute **z
 `python jq.py find <name>` also no longer answers a bare "no definition": it
 distinguishes a missing name from an `interface` member and from an anonymous
 `interface` block's external `bind(C)` body (see §6.1c).
-`build/regress_all.py` runs **42 verb×argument cases** covering **all 20 verbs**
+`build/regress_all.py` runs **45 verb×argument cases** covering **all 20 verbs**
 (12-10 added the four that had zero coverage: `builddirs`, `call`, `comp`,
 `search`). It fails on a traceback, empty output, or a `None`-shaped first line,
 then runs `sync_readme_numbers.py --check` — the 12-10 fixes were each a "fixed A,
@@ -880,7 +890,8 @@ each needs a different next action from the reader:
 |---|---|---|
 | named interface (`interface foo ... end interface`) | `interfaces` table (`name`/`members`) | lists the interface(s) and their `file:line` |
 | anonymous `interface` block + `function f() bind(C,...)` | nowhere in the DB, on purpose | scans the tree, reports `declared as an EXTERNAL function at <file>:<line>` |
-| genuinely absent / misspelt | nowhere | `no definition, and no interface declares it` |
+| namelist key / module variable (`tauIC`) | `nml_vars` (declaration) + `var_uses` (default, consumers) | `BUT it IS a NAMELIST KEY (&in1)`, the ACTIVE MODEL's declaration line, and a pointer to `jq.py nml` — **exit 0** |
+| genuinely absent / misspelt | nowhere | `no definition, and no interface declares it` — **exit 1** |
 
 The middle case is why the index has 467 of the 470 function declarations in the
 source: those 3 are `interface` members. 17 more names exist *only* as anonymous

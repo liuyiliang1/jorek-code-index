@@ -172,6 +172,7 @@ _FLAGS = {'json': False, 'compiled_only': False, 'limit': None,
           'nml_group_kw': ''}
 _JSON_LINES = []          # every p() line, for verbs without structured rows
 _JSON_ROWS = []           # structured rows from verbs that fill them
+_JSON_TOTAL = None        # sites matched BEFORE the per-scope cap (None = no cap)
 
 
 def _emit(**kw):
@@ -203,6 +204,13 @@ def _json_out(verb, query, code):
         'flags': {'compiled_only': _FLAGS['compiled_only'],
                   'limit': _FLAGS['limit']},
         'exit': code,
+        # ★ Audit r17 (subagent, tauIC): `rows` is capped PER SCOPE by --limit
+        # (default 14), and the cap was invisible in JSON -- `use tauIC --json`
+        # returned 99 rows for a key with 794 sites, so an agent that counted
+        # rows under-reported by 8x and had no way to notice. `total` is the
+        # uncapped match count; `truncated` says whether rows is a subset.
+        'total': _JSON_TOTAL,
+        'truncated': (_JSON_TOTAL is not None and _JSON_TOTAL > len(_JSON_ROWS)),
         'rows': _JSON_ROWS,
         'text': _JSON_LINES,
     }
@@ -410,9 +418,32 @@ def _no_def(name):
             p(f'     {t_}%{n_}   ->  jq.py comp {n_}')
         p('   (change it in the type, not in a procedure -- see `jq.py comp`)')
         return False
-    keys = rows("""SELECT DISTINCT var FROM nml_vars WHERE lower(var)=lower(?) LIMIT 4""", name)
+    keys = rows("""SELECT var,grp,file,line FROM nml_vars
+                    WHERE lower(var)=lower(?) ORDER BY file,line""", name)
     if keys:
-        p(f'   it is also a NAMELIST KEY -> jq.py nml {name}')
+        # ★ Audit r17 (subagent, tauIC): this branch used to print one hint line
+        # and fall through to `return True` -- exit 1 -- so `find tauIC` said
+        # "no definition" about a variable that IS declared, and a wrapper read
+        # the status as "the tree has no such name". A namelist key is a module
+        # variable, not a routine: answer WHERE it is declared, then return
+        # "answered" so the exit code stops contradicting the message.
+        #
+        # The declaration list spans every MODEL (21 copies of tauIC); show the
+        # ACTIVE model's copy, because that is the one the run reads. Listing
+        # model002:79 first would send the reader to a dead copy.
+        _am = (_active_model_upper() or '').lower()
+        _pref = [k for k in keys
+                 if _am and k[2].lower().startswith('models/%s/' % _am)]
+        _v, _g, _f, _l = (_pref or keys)[0]
+        p(f'   BUT it IS a NAMELIST KEY (&{_g}) -- a module variable, not a '
+          f'procedure:')
+        p(f'     declared in the namelist at {_f}:{_l}'
+          + ('   [active MODEL]' if _pref else ''))
+        if len(keys) > 1:
+            p(f'     ({len(keys)} declaration(s) across MODELs -- only the active '
+              f'MODEL\'s copy is read at run time)')
+        p(f'   -> jq.py nml {name}   (meaning, default, every consumer)')
+        return False
     return True
 
 def v_find(name):
@@ -3030,6 +3061,22 @@ def v_effective(kw=None):
             p(f'  VERDICT: LIVE ({_active_model_upper() or "active MODEL"}) -- every '
               f'site is in this build; the {len(dead)} inert site(s) are other-MODEL '
               f'copies under models/ (normal, not a gap).')
+            # ★ Audit r17 (subagent, tauIC): "every site is in this build" is
+            # true but incomplete -- 17 of tauIC's 118 compiled sites are in
+            # jorek2vtk / jorek2vtk_GaussVortTerms, separate executables. A
+            # reader who takes LIVE as "changing the namelist changes my run"
+            # is right about jorek_model600 and wrong about those 17 lines.
+            _exe = {}
+            for _x in live:
+                _pr = _progof(_x[0])
+                if _pr and 'JOREK2' not in _pr.split(','):
+                    _exe[_pr] = _exe.get(_pr, 0) + 1
+            if _exe:
+                p(f'  -- but {sum(_exe.values())} of the {len(live)} compiled site(s) '
+                  f'belong to separate executable(s): '
+                  + ', '.join('%s(%d)' % kv for kv in sorted(_exe.items())))
+                p('     a namelist change reaches jorek_model600 only; those '
+                  'programs read their own input.')
         else:
             p(f'  VERDICT: PARTIAL -- {len(live)} site(s) are compiled, {len(dead)} '
               f'are not ({len(_realgap)} of them outside models/). What you see in '
@@ -3564,15 +3611,31 @@ def v_nml(kw=None):
                 # prose per key, so 5 keys cost ~1/3 of the output. One line
                 # keeps the same answer; the typing is what a caller needs.
                 kd = kind_keys.get(v.lower())
+                # ★ Audit r17 (subagent, tauIC): "no validation anywhere" was
+                # false -- model501:263 / model502:277 clamp the key to 0 at
+                # start-up with a WARNING. Those copies are not compiled here,
+                # so the claim holds for the ACTIVE model only; name the
+                # overrides instead of letting the reader discover them later.
+                _ov = [x for x in rows("""SELECT file,line FROM var_uses
+                                            WHERE var=? AND kind='assign'""",
+                                       v.lower())
+                       if _other_model_copy(x[0])]
+                _ovtxt = ''
+                if _ov:
+                    _ovtxt = ('; %d other-MODEL copy(ies) OVERWRITE it at start-up '
+                              '(e.g. %s:%d)' % (len(_ov), _ov[0][0], _ov[0][1]))
                 if kd == 'logical':
                     p('      VALUES  : .true. / .false.  '
-                      '(unchecked; anything else is a read error at parse time)')
+                      '(unchecked; anything else is a read error at parse time)'
+                      + _ovtxt)
                 elif kd == 'real':
                     p('      VALUES  : unchecked (real; no validation anywhere -- '
-                      'out-of-range or negative is accepted, fails later)')
+                      'out-of-range or negative is accepted, fails later)'
+                      + _ovtxt)
                 else:
                     p('      VALUES  : unchecked (integer; no validation anywhere -- '
-                      'out-of-range is accepted, overflows or fails later)')
+                      'out-of-range is accepted, overflows or fails later)'
+                      + _ovtxt)
             # ★★ 2026-12-11: a standalone program declaring the SAME key name is
             # a different key in a different executable -- util/neoclass_program
             # reads /in1/ central_density as a NORMALISED input density, not the
@@ -4035,6 +4098,8 @@ def v_use(kw=None):
               f'all in other MODELs / dead programs')
             p('  (drop --compiled-only to see them)')
             return True
+    global _JSON_TOTAL
+    _JSON_TOTAL = len(r)
     for row in r:
         f, ln, sc, kind, txt = row[:5]
         gate = row[i_gate] if i_gate is not None else None
@@ -4079,6 +4144,13 @@ def v_use(kw=None):
               % ('C' if _f in _comp else 'x', 'initialise_parameters', _f, _ln, _g))
         if len(_nrs) > 4:
             p('    ... %d more namelist read(s)' % (len(_nrs) - 4))
+        # ★ Audit r17 (subagent, tauIC): model600:262 `read(42,in1)` and :265
+        # `read(5,in1)` are the two arms of one if/else (file vs stdin), but
+        # they printed as two independent reads -- "the key is read twice" is
+        # the natural (wrong) reading. Say it when the lines are adjacent.
+        if len(_nrs) >= 2 and abs(_nrs[1][1] - _nrs[0][1]) <= 6:
+            p('    (two adjacent reads = the if/else arms of ONE read: a file '
+              'or stdin -- only one runs)')
     # ★ Does `obj%kw` mean THIS type's field? 169 of 862 component names are
     # declared by several types (`q` by 7), and var_uses stores them under the
     # bare name -- so the count above mixes two different things: real

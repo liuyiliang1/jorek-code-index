@@ -300,6 +300,29 @@ if _m and int(_m.group(2).replace(',', '')) != t['loc_arrays']:
     bad.append('locals_vars array rows: README says %s, DB says %d'
                % (_m.group(2), t['loc_arrays']))
 
+# --- the regression-gate case count -----------------------------------------
+# ★ 2026-12-12 (subagent audit, tauIC): the gate printed "45/45 cases" while
+# this sentence still said 42 -- a stale number that no check owned, because
+# `sync_readme_numbers.py` only covers the generated block. Derive it from
+# `regress_all.py`'s CASES table (parsed, not hand-copied) so the two cannot
+# drift again.
+try:
+    import ast
+    _rg = io.open(os.path.join(ROOT, 'build', 'regress_all.py'),
+                  encoding='utf-8').read()
+    _n_cases = None
+    for _node in ast.parse(_rg).body:
+        if (isinstance(_node, ast.Assign)
+                and getattr(_node.targets[0], 'id', '') == 'CASES'):
+            _n_cases = len(_node.value.elts)
+    if _n_cases is None:
+        bad.append('regress_all.py: no CASES table to count')
+    else:
+        expect(r'\*\*(\d+) verb×argument cases\*\*', _n_cases,
+               'regress_all CASES count')
+except Exception as _e:                                  # noqa: BLE001
+    bad.append('regress_all.py: could not parse CASES (%s)' % _e)
+
 print('distinct component names : %d' % t['names'])
 print('names owned by >1 type  : %d' % t['ulti'])
 for key in ('q', 'nsub'):

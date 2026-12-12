@@ -43,7 +43,7 @@ python K:\JOREK_code_data\jq.py build --meta
 | 它在哪被读/写、受什么条件约束 | `jq.py use <key>` | 每处 `file:line` + `when:` 门 + "gated together with" |
 | 这个参数把代码带向哪条路（比 `use` 更像物理链路） | `jq.py path <key>` | `set` → `read`(带门) → 被它门控的 `calls` → 当实参 `handed to` 的例程 |
 | 我的 namelist 改动到底生效没 | `jq.py effective <key>` | `LIVE` / `PLUMBING-ONLY` / `OTHER-BINARY ONLY` / 无消费点 |
-| 子程序定义在哪（含各 model 副本） | `jq.py find <name>` | 定义行、doc 注释、`also defined in:` |
+| 子程序定义在哪（含各 model 副本） | `jq.py find <name>` | 定义行、doc 注释、`also defined in:`；namelist 键/模块变量会报「声明在哪个 namelist + 活动 MODEL 的那一行」并 exit 0，别再当成"源码里没有" |
 | 谁调用它 | `jq.py who <name>` | 调用点按 caller 文件分组，`%binding(...)` 是类型绑定调用 |
 | 它调了谁 | `jq.py call <name>` | 已解析的 callee 边（未解析的看 `unresolved` 数） |
 | A 怎么走到 B | `jq.py chain A B` | 最短调用路径，每跳带门 |
@@ -120,7 +120,7 @@ knife <keyword>
 
 | 开关 | 什么时候加 | 效果（实测） |
 |---|---|---|
-| `--json` | 任何要用脚本/自己解析结果的场合 | 恰好一份 JSON：`{tool, index{version,content_md5,built,active_model}, verb, query, flags, exit, rows, text}`。`rows` 只有 **nml / use / path / find** 四个 verb 结构化，其余只给 `text`（这是声明的边界，不是缺陷）。miss 也出 JSON，`exit` 一并给 |
+| `--json` | 任何要用脚本/自己解析结果的场合 | 恰好一份 JSON：`{tool, index{version,content_md5,built,active_model}, verb, query, flags, exit, total, truncated, rows, text}`。`rows` 只有 **nml / use / path / find** 四个 verb 结构化，其余只给 `text`（这是声明的边界，不是缺陷）。miss 也出 JSON，`exit` 一并给。★ **数站点先看 `total`**：`rows` 被 `--limit`（默认每 scope 14 行）截断，`use tauIC --json` 只给 99 行而真实是 794 个站点；`truncated=true` 就是被截了，别用 `len(rows)` 当总数 |
 | `--compiled-only` | 只要 `model600` 真正跑的那份 | 砍掉其它 model 副本：`use neo` 96→26 sites、24→10 routines、6138→3656 chars |
 | `--limit N` | 每个 scope 只想看前几条 | 默认每 scope 14 行 |
 | `--quiet-stamp` | 管道解析，不想让首行 `index: …` 干扰 | 关掉版本戳行（**但正常看结果时别关**，见下） |
